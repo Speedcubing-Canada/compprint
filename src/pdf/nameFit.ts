@@ -67,10 +67,14 @@ const BADGE_SLACK = 1;
 export const badgeFs = (title: string, panelW: number, maxFs: number) =>
   fitLineFs(textWidth(title, 1), nametagInnerW(panelW) + BADGE_SLACK, maxFs);
 
-// Competition name size: `maxFs` unless a long name would overrun its one header line. A logo
-// `logoW` wide, plus its gap, shortens that line; pass `logoW` 0 when there is no logo. Never below 5pt.
+// Width of the competition name's one header line. A logo `logoW` wide, plus its gap, shortens
+// the line; pass `logoW` 0 when there is no logo.
+export const compNameW = (panelW: number, logoW: number) =>
+  nametagInnerW(panelW) - (logoW ? logoW + NAMETAG_LOGO_GAP : 0);
+
+// Competition name size: `maxFs` unless a long name would overrun its header line. Never below 5pt.
 export const compNameFs = (name: string, panelW: number, logoW: number, maxFs: number) =>
-  fitLineFs(textWidth(name, 1, false), nametagInnerW(panelW) - (logoW && logoW + NAMETAG_LOGO_GAP), maxFs, 5);
+  fitLineFs(textWidth(name, 1, false), compNameW(panelW, logoW), maxFs, 5);
 
 // Unknown glyphs (CJK, symbols) count as a full em so the name errs small, never clipped.
 export function textWidth(text: string, fontSize: number, bold = true): number {

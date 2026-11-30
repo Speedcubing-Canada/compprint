@@ -2257,10 +2257,10 @@ describe('hasGroups', () => {
     expect(result.hasGroups).toBe(false);
   });
 
-  it('is true when people are assigned straight to attempt-scheduled FMC or Multi-BLD', () => {
-    const a1 = { ...act('333fm', 1, []), activityCode: '333fm-r1-a1' };
+  it.each(['333fm', '333mbf'] as const)('is true when people are assigned straight to attempt-scheduled %s', (eventId) => {
+    const a1 = { ...act(eventId, 1, []), activityCode: `${eventId}-r1-a1` };
     const r = room('Stage', [a1]);
-    const result = parseWCIF(mkWCIF([evt('333fm', [rSpec('1')])], [r], [per(1, [{ aid: a1.id }])]), cfg());
+    const result = parseWCIF(mkWCIF([evt(eventId, [rSpec('1')])], [r], [per(1, [{ aid: a1.id }])]), cfg());
     expect(result.hasGroups).toBe(true);
   });
 

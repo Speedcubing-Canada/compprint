@@ -5,7 +5,7 @@ import { parseWCIF } from '../lib/wcif-parser';
 import { sampleWcif, testSettings } from '../test/fixtures';
 import { hasPdftotext, pdfWords } from '../test/pdfFiles';
 import { NametTagDocument } from './NametTagDocument';
-import { NAMETAG_CONFIGS, NAMETAG_H, nametagHPositions } from './layoutConstants';
+import { NAMETAG_CONFIGS, NAMETAG_H, NAMETAG_PANEL_BORDER, nametagHPositions } from './layoutConstants';
 import type { NametTagLayout } from '../types/settings';
 
 // The widest line a big championship prints: a 5-digit competitor ID beside a WCA ID, under a long team label.
@@ -26,6 +26,23 @@ describe.skipIf(!hasPdftotext && !process.env.CI)('name tag competitor ID and cu
       expect(w, `"${text}" on the back card`).toBeDefined();
       expect(w!.xMax).toBeLessThan(back.left + back.w);
     }
+  });
+
+  // This 50-character all-caps name overruns the vertical LETTER logo row even at compNameFs's 5pt
+  // floor, so only the ellipsis keeps it inside the card. Horizontal cards fit it at 5pt.
+  it.each(['vertical', 'horizontal'] as NametTagLayout[])('%s: an overlong competition name stays inside the front card', async (nametagLayout) => {
+    const settings = testSettings({
+      nametagLayout, paperFormat: 'LETTER', nametagLogoMode: 'with-name', useDefaultLogo: true,
+      competitionName: 'WCA WORLD CHAMPIONSHIP MEMORIAL MONTRÉAL QUÉBEC 26',
+    });
+    const nametags = parseWCIF(sampleWcif(), settings).nametags.slice(0, 1);
+    const words = pdfWords(await renderToBuffer(createElement(NametTagDocument, { nametags, settings }) as never));
+    const front = nametagLayout === 'horizontal'
+      ? { left: nametagHPositions('LETTER')[0]!.left, w: NAMETAG_H.panelW }
+      : { left: NAMETAG_CONFIGS.LETTER.margin, w: NAMETAG_CONFIGS.LETTER.panelW };
+    const onFront = words.filter(w => w.xMin >= front.left - 1 && w.xMin < front.left + front.w);
+    expect(onFront.some(w => w.text === 'WORLD')).toBe(true);
+    for (const w of onFront) expect(w.xMax, w.text).toBeLessThan(front.left + front.w - NAMETAG_PANEL_BORDER);
   });
 
   it.each(['vertical', 'horizontal'] as NametTagLayout[])('%s: an overlong badge stays on one line', async (nametagLayout) => {

@@ -10,20 +10,18 @@ import { resolveLogo } from '../lib/logo';
 import { qrPathData } from './qrPath';
 import {
   NAMETAGS_PER_PAGE, NAMETAG_COMPACT as C, NAMETAG_COMPACT_NAME_FS, NAMETAG_COMPACT_NAME_H, NAMETAG_CONFIGS, NAMETAG_H, NAMETAG_PANEL_BORDER,
-  NAMETAG_LOGO_GAP, NAMETAG_PANEL_PAD, ICON_GAP, nametagInnerW, eventIconsVisible, nametagIconSize, liveQrTarget, nametagCompactQrSize, nametagHPositions, nametagNameH,
+  NAMETAG_COMP_NAME_FS, NAMETAG_LOGO_GAP, NAMETAG_LOGO_SMALL, NAMETAG_PANEL_PAD, ICON_GAP, nametagInnerW, eventIconsVisible, nametagIconSize, liveQrTarget, nametagCompactQrSize, nametagHPositions, nametagNameH,
   nametagTopSectionH, NAMETAG_DUTY_LABEL,
   PDF_FONT as FONT, PDF_FONT_BOLD as FONT_BOLD,
 } from './layoutConstants';
 import './fontSetup';
-import { badgeFs, compNameFs, fitLineFs, nametagName, NAME_LINE_HEIGHT, textWidth } from './nameFit';
+import { badgeFs, compNameFs, compNameW, fitLineFs, nametagName, NAME_LINE_HEIGHT, textWidth } from './nameFit';
 
 // Not "WCA Live": that site is being retired, the registrant number outlives it.
 const ID_PREFIX = 'ID: ';
 const ID_GAP = '    ';
 const BADGE_FS = 13;
 const ID_FS = 13;
-const COMP_NAME_FS = 8.5;
-const LOGO_SMALL = 20;
 // Badge titles and the competition name never wrap, because the header and badge heights assume
 // one line. A long title or name shrinks, then ellipsizes.
 const ONE_LINE: Style = { maxLines: 1, textOverflow: 'ellipsis' };
@@ -125,8 +123,9 @@ function PanelTop({ entry, panelW, compName, titleText, logoMode, logoDataUrl, c
   const icons = entry.events.filter(evId => EVENT_ICONS[evId]);
   const iconSz = nametagIconSize(panelW, icons.length, compact);
   const titleFs = badgeFs(titleText, panelW, compact ? C.badgeFs : BADGE_FS);
-  const withLogo = logoMode === 'with-name' && logoDataUrl;
-  const compFs = compNameFs(compName, panelW, withLogo ? (compact ? C.logoSmall : LOGO_SMALL) : 0, compact ? C.compNameFs : COMP_NAME_FS);
+  const withLogo = logoMode === 'with-name' && !!logoDataUrl;
+  const logoW = withLogo ? (compact ? C.logoSmall : NAMETAG_LOGO_SMALL) : 0;
+  const compFs = compNameFs(compName, panelW, logoW, compact ? C.compNameFs : NAMETAG_COMP_NAME_FS);
 
   // Compact tags top-pack and never shrink, so the role badge lands at the same Y on front and
   // back and the two align across the pair. Event icons follow the badge, so hiding them on the
@@ -138,7 +137,9 @@ function PanelTop({ entry, panelW, compName, titleText, logoMode, logoDataUrl, c
       ) : withLogo ? (
         <View style={s.logoHeaderRow}>
           <Image src={logoDataUrl} style={[s.logoSmall, c.logoSmall]} />
-          <Text style={[s.compName, ONE_LINE, { marginBottom: 0, fontSize: compFs }]}>{compName}</Text>
+          {/* Without maxWidth the ellipsis cuts at the panel's full inner width, not the width left
+              beside the logo, so a name too long even at compNameFs's 5pt floor runs past the card edge. */}
+          <Text style={[s.compName, ONE_LINE, { marginBottom: 0, fontSize: compFs, maxWidth: compNameW(panelW, logoW) }]}>{compName}</Text>
         </View>
       ) : (
         <Text style={[s.compName, c.compName, ONE_LINE, { fontSize: compFs }]}>{compName}</Text>
@@ -281,9 +282,9 @@ const s = StyleSheet.create({
     flexDirection: 'column',
   },
   logoHeaderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', marginBottom: 3, gap: NAMETAG_LOGO_GAP },
-  logoSmall:  { width: LOGO_SMALL, height: LOGO_SMALL, objectFit: 'contain' },
+  logoSmall:  { width: NAMETAG_LOGO_SMALL, height: NAMETAG_LOGO_SMALL, objectFit: 'contain' },
   logoLarge:  { height: 28, objectFit: 'contain', alignSelf: 'center', marginBottom: 4 },
-  compName:   { fontSize: COMP_NAME_FS, textAlign: 'center', color: '#333', marginBottom: 4, fontFamily: FONT },
+  compName:   { fontSize: NAMETAG_COMP_NAME_FS, textAlign: 'center', color: '#333', marginBottom: 4, fontFamily: FONT },
   name:       { textAlign: 'center', fontFamily: FONT, marginBottom: 6 },
   badge:      { borderRadius: 2, height: 22, justifyContent: 'center', marginBottom: 4 },
   badgeText:  { fontSize: BADGE_FS, textAlign: 'center', fontFamily: FONT_BOLD },

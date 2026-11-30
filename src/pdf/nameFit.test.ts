@@ -2,12 +2,12 @@ import { describe, it, expect } from 'vitest';
 import { fileURLToPath } from 'node:url';
 import * as fontkit from 'fontkit';
 import {
-  badgeFs, compNameFs, scorecardEventFs, textWidth, nameBox, nameLayout, nametagName, nametagNameW, splitAtSurname,
+  badgeFs, compNameFs, compNameW, scorecardEventFs, textWidth, nameBox, nameLayout, nametagName, nametagNameW, splitAtSurname,
   NAME_LINE_HEIGHT, NAME_MAX_FS, NAME_MIN_FS, NAMETAG_NAME_MAX_FS,
 } from './nameFit';
 import {
   NAMETAG_COMPACT as C, NAMETAG_COMPACT_NAME_FS, NAMETAG_COMPACT_NAME_H, NAMETAG_CONFIGS, NAMETAG_H, PDF_FONT, PDF_FONT_BOLD, PDF_FONT_BOLD_EXT, PDF_FONT_EXT,
-  SCORECARD_CONFIGS, NAMETAG_LOGO_GAP, nametagInnerW, nametagNameH,
+  SCORECARD_CONFIGS, NAMETAG_COMP_NAME_FS, NAMETAG_LOGO_SMALL, nametagInnerW, nametagNameH,
 } from './layoutConstants';
 import { corpus } from '../test/corpus';
 import { randomWcif } from '../test/wcifGen';
@@ -243,7 +243,7 @@ describe('name tag badge title', () => {
 
 describe('name tag competition name', () => {
   const layouts = [
-    ...Object.entries(NAMETAG_CONFIGS).map(([paper, c]) => [`vertical ${paper}`, c.panelW, 20, 8.5] as const),
+    ...Object.entries(NAMETAG_CONFIGS).map(([paper, c]) => [`vertical ${paper}`, c.panelW, NAMETAG_LOGO_SMALL, NAMETAG_COMP_NAME_FS] as const),
     ['horizontal', NAMETAG_H.panelW, C.logoSmall, C.compNameFs] as const,
   ];
 
@@ -255,12 +255,12 @@ describe('name tag competition name', () => {
   it.each(layouts)('%s: a long name shrinks to fit beside the logo', (_, panelW, logoW, maxFs) => {
     for (const name of ['Championnat Québécois Silencieux 2026', 'Campeonato Brasileiro de Speedcubing Mega Edition 2026']) {
       const fs = compNameFs(name, panelW, logoW, maxFs);
-      expect(textWidth(name, fs, false)).toBeLessThanOrEqual(nametagInnerW(panelW) - logoW - NAMETAG_LOGO_GAP);
+      expect(textWidth(name, fs, false)).toBeLessThanOrEqual(compNameW(panelW, logoW));
     }
   });
 
   it('Championnat Québécois Silencieux 2026 shrinks on LETTER with a logo', () => {
-    expect(compNameFs('Championnat Québécois Silencieux 2026', NAMETAG_CONFIGS.LETTER.panelW, 20, 8.5)).toBeLessThan(8.5);
+    expect(compNameFs('Championnat Québécois Silencieux 2026', NAMETAG_CONFIGS.LETTER.panelW, NAMETAG_LOGO_SMALL, NAMETAG_COMP_NAME_FS)).toBeLessThan(NAMETAG_COMP_NAME_FS);
   });
 });
 

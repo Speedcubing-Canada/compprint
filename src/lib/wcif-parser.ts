@@ -354,6 +354,9 @@ export function subStageLabel(roundName: string, groupName: string): string {
 
 // Events WCIF can schedule per attempt ("333fm-r1-a1").
 const ATTEMPT_EVENTS = new Set(['333fm', '333mbf']);
+// An FMC or Multi-BLD attempt activity itself ("333fm-r1-a1"), not a group inside one.
+const isAttemptActivity = (code: ActivityCode | null): boolean =>
+  !!code && ATTEMPT_EVENTS.has(code.eventId) && code.group === undefined && code.attempt !== undefined;
 
 /** Widens the attempt's range in place, keeping the list in attempt order. */
 function mergeAttemptTime(list: AttemptTime[], t: AttemptTime): void {
@@ -433,10 +436,8 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
   // no group children (see groupUnitsOf). Those assignments count as groups for `hasGroups`:
   // otherwise a competition holding only those events always shows the "no groups yet" warning.
   const assignedIds = new Set(wcif.persons.flatMap(p => (p.assignments ?? []).map(a => a.activityId)));
-  const hasAttemptAssignments = wcif.schedule.venues.some(v => v.rooms.some(r => r.activities.some(a => {
-    const code = parseActivityCode(a.activityCode);
-    return assignedIds.has(a.id) && !!code && ATTEMPT_EVENTS.has(code.eventId) && code.attempt !== undefined;
-  })));
+  const hasAttemptAssignments = wcif.schedule.venues.some(v => v.rooms.some(r => r.activities.some(a =>
+    assignedIds.has(a.id) && isAttemptActivity(parseActivityCode(a.activityCode)))));
 
   // Scramble-set count per round id ("333-r2") - used to pick how many implicit groups to
   // synthesize for a bare later round (organizers configure this when setting up the round).
@@ -467,7 +468,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
       }));
     const code = parseActivityCode(activity.activityCode);
     // Delegate Dashboard assigns attempt-scheduled MBLD and FMC on the attempt activity itself.
-    if (code && ATTEMPT_EVENTS.has(code.eventId) && code.group === undefined && code.attempt !== undefined)
+    if (isAttemptActivity(code))
       return [{ ...activity, name: '', synthetic: false }];
     if (code && code.group === undefined && code.attempt === undefined) {
       if (code.round >= 2 && !roundsWithRealGroups.has(activity.activityCode)) {
