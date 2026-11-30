@@ -1,5 +1,5 @@
 // Competitor-name sizing for scorecards and name tags. Pure, so the layout tests can import it.
-import { nametagInnerW, SCORECARD_EVENT_ROW as E, SCORECARD_HEADER as H } from './layoutConstants';
+import { NAMETAG_LOGO_GAP, nametagInnerW, SCORECARD_EVENT_ROW as E, SCORECARD_HEADER as H } from './layoutConstants';
 
 // Advance widths (1/1000 em) of the embedded Scorecard Sans, which shares Helvetica's metrics
 // and also covers the letters Helvetica lacks (Ł, ł, Đ). The test checks each against the OTF.
@@ -66,6 +66,11 @@ const BADGE_SLACK = 1;
 // Badge title size: full size unless a long (custom) title would overrun the badge.
 export const badgeFs = (title: string, panelW: number, maxFs: number) =>
   fitLineFs(textWidth(title, 1), nametagInnerW(panelW) + BADGE_SLACK, maxFs);
+
+// Competition name size: `maxFs` unless a long name would overrun its one header line. A logo
+// `logoW` wide, plus its gap, shortens that line; pass `logoW` 0 when there is no logo. Never below 5pt.
+export const compNameFs = (name: string, panelW: number, logoW: number, maxFs: number) =>
+  fitLineFs(textWidth(name, 1, false), nametagInnerW(panelW) - (logoW && logoW + NAMETAG_LOGO_GAP), maxFs, 5);
 
 // Unknown glyphs (CJK, symbols) count as a full em so the name errs small, never clipped.
 export function textWidth(text: string, fontSize: number, bold = true): number {

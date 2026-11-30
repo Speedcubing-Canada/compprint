@@ -16,6 +16,15 @@ export interface ChangelogEntry {
 /** Newest first. See "Contributing" in the README before adding an entry. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-11-29',
+    items: {
+      en: ['Long competition names now shrink to fit the name tag header instead of being cut off.'],
+      fr: ['Les longs noms de compétition rapetissent maintenant pour tenir dans l\'en-tête des badges au lieu d\'être coupés.'],
+      es: ['Los nombres de competición largos ahora se reducen para caber en el encabezado de las acreditaciones en lugar de cortarse.'],
+      pt: ['Nomes de competição longos agora diminuem para caber no cabeçalho dos crachás em vez de serem cortados.'],
+    },
+  },
+  {
     id: '2026-11-07',
     items: {
       en: ['Name tags can show staff teams from a CSV file, and each competitor\'s ID.'],
