@@ -2256,6 +2256,19 @@ describe('hasGroups', () => {
     const result = parseWCIF(mkWCIF([e], [r]), cfg());
     expect(result.hasGroups).toBe(false);
   });
+
+  it.each(['333fm', '333mbf'] as const)('is true when people are assigned straight to attempt-scheduled %s', (eventId) => {
+    const a1 = { ...act(eventId, 1, []), activityCode: `${eventId}-r1-a1` };
+    const r = room('Stage', [a1]);
+    const result = parseWCIF(mkWCIF([evt(eventId, [rSpec('1')])], [r], [per(1, [{ aid: a1.id }])]), cfg());
+    expect(result.hasGroups).toBe(true);
+  });
+
+  it('is false for attempt-scheduled FMC with nobody assigned yet', () => {
+    const a1 = { ...act('333fm', 1, []), activityCode: '333fm-r1-a1' };
+    const result = parseWCIF(mkWCIF([evt('333fm', [rSpec('1')])], [room('Stage', [a1])]), cfg());
+    expect(result.hasGroups).toBe(false);
+  });
 });
 
 // Regression: UtepsaWelcomeSCZ2026 scheduled R2 and the final as bare time blocks, so no

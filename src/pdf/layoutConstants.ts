@@ -105,6 +105,14 @@ export const MAX_PAGES_PER_NAMETAG_PDF = 250;
 // Name tag panel side padding and border.
 export const NAMETAG_PANEL_PAD = 7;
 export const NAMETAG_PANEL_BORDER = 1.5;
+// Name tag header: gap between the small logo and the competition name. compNameW subtracts the
+// logo and this gap to size the name, so the logo row in NametTagDocument must use this gap too,
+// or the name overlaps the logo.
+export const NAMETAG_LOGO_GAP = 6;
+// Vertical name tag header: competition name size and small logo side. NametTagDocument draws with
+// them and nametagNameH budgets the header height from them.
+export const NAMETAG_COMP_NAME_FS = 8.5;
+export const NAMETAG_LOGO_SMALL = 20;
 // Duty label column ("Scramble:") and its largest font size.
 export const NAMETAG_DUTY_LABEL = { w: 46, fs: 7.5 } as const;
 export const nametagInnerW = (panelW: number) => panelW - 2 * (NAMETAG_PANEL_PAD + NAMETAG_PANEL_BORDER);
@@ -158,7 +166,7 @@ export function nametagTopSectionH(logoMode: NametTagLogoMode) {
 // Vertical top section minus all but the name: header, badge (22 + 4), icons (5 + 14 + 3),
 // WCA ID (13pt line + 4) and the name's own 6pt margin. More and the badge drops.
 export function nametagNameH(logoMode: NametTagLogoMode) {
-  const header = logoMode === 'hidden' ? 8.5 * 1.1 + 4 : logoMode === 'with-name' ? 20 + 3 : 28 + 4;
+  const header = logoMode === 'hidden' ? NAMETAG_COMP_NAME_FS * 1.1 + 4 : logoMode === 'with-name' ? NAMETAG_LOGO_SMALL + 3 : 28 + 4;
   return nametagTopSectionH(logoMode) - header - 26 - 22 - (13 * 1.1 + 4) - 6;
 }
 

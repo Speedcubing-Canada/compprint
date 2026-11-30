@@ -191,8 +191,8 @@ export interface ParsedWCIF {
   groupOverview: GroupOverviewEntry[];
   // The WCA-style events table and daily schedule. Nulled by filterParsedByScope unless selected.
   venueSchedule: VenueSchedule | null;
-  // True once the schedule has group child-activities. False for a fresh pre-competition
-  // WCIF, which is why scorecard counts read 0.
+  // True once the schedule has group child-activities or someone is assigned to an FMC or
+  // Multi-BLD attempt. False for a fresh pre-competition WCIF, which is why scorecard counts read 0.
   hasGroups: boolean;
   // Rounds >= 2 whose groups were generated mid-competition. Empty for a pre-competition
   // WCIF. Drives the scope prompt, sorted by event order then round number.
@@ -354,6 +354,9 @@ export function subStageLabel(roundName: string, groupName: string): string {
 
 // Events WCIF can schedule per attempt ("333fm-r1-a1").
 const ATTEMPT_EVENTS = new Set(['333fm', '333mbf']);
+// An FMC or Multi-BLD attempt activity itself ("333fm-r1-a1"), not a group inside one.
+const isAttemptActivity = (code: ActivityCode | null): boolean =>
+  !!code && ATTEMPT_EVENTS.has(code.eventId) && code.group === undefined && code.attempt !== undefined;
 
 /** Widens the attempt's range in place, keeping the list in attempt order. */
 function mergeAttemptTime(list: AttemptTime[], t: AttemptTime): void {
@@ -429,6 +432,13 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
           if (code) roundsWithRealGroups.add(roundIdOf(code));
         }
 
+  // Attempt-scheduled FMC and Multi-BLD carry their assignments on the attempt activity, which has
+  // no group children (see groupUnitsOf). Those assignments count as groups for `hasGroups`:
+  // otherwise a competition holding only those events always shows the "no groups yet" warning.
+  const assignedIds = new Set(wcif.persons.flatMap(p => (p.assignments ?? []).map(a => a.activityId)));
+  const hasAttemptAssignments = wcif.schedule.venues.some(v => v.rooms.some(r => r.activities.some(a =>
+    assignedIds.has(a.id) && isAttemptActivity(parseActivityCode(a.activityCode)))));
+
   // Scramble-set count per round id ("333-r2") - used to pick how many implicit groups to
   // synthesize for a bare later round (organizers configure this when setting up the round).
   const roundScrambleSetCount: Record<string, number> = {};
@@ -458,7 +468,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
       }));
     const code = parseActivityCode(activity.activityCode);
     // Delegate Dashboard assigns attempt-scheduled MBLD and FMC on the attempt activity itself.
-    if (code && ATTEMPT_EVENTS.has(code.eventId) && code.group === undefined && code.attempt !== undefined)
+    if (isAttemptActivity(code))
       return [{ ...activity, name: '', synthetic: false }];
     if (code && code.group === undefined && code.attempt === undefined) {
       if (code.round >= 2 && !roundsWithRealGroups.has(activity.activityCode)) {
@@ -1397,7 +1407,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
     venueSchedule: buildVenueSchedule(wcif, labels),
     laterRoundsWithAssignments,
     // Real groups only, so a fresh WCIF with synthesized ones still reports "no groups yet".
-    hasGroups: roundsWithRealGroups.size > 0,
+    hasGroups: roundsWithRealGroups.size > 0 || hasAttemptAssignments,
     stageCount: Object.values(roundStages).reduce((m, set) => Math.max(m, set.size), 1),
     stations: roomStations.find(Boolean) ?? null,
   };
