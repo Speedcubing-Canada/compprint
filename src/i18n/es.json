@@ -282,6 +282,8 @@
     "no_groups": "Todavía no se han asignado grupos para esta competición, por lo que los recuentos de hojas muestran 0. Asigna primero los grupos (en Groupifier o en el sitio web de la WCA) y luego vuelve aquí. Mientras tanto, puedes generar el seguimiento del horario y las acreditaciones.",
     "stage_split_prefilled": "La ronda 2 se rellena con las personas de la ronda 1, que todavía no tienen escenario asignado, así que se queda en un solo PDF. Las demás rondas sí se dividen por escenario.",
     "merge_rounds_large": "Todas las rondas se reúnen en un solo PDF de hojas de puntuación muy grande. Generarlo puede ser lento y fallar en esta computadora. Si pasa, activa la división abajo.",
+    "nametag_duties_overflow_h": "Estas etiquetas de nombre tienen demasiadas asignaciones de grupos para caber en una tarjeta horizontal, así que sus líneas se superpondrán: {{names}}. Las etiquetas verticales tienen más espacio.",
+    "nametag_duties_overflow": "Estas etiquetas de nombre tienen demasiadas asignaciones de grupos para caber, así que sus líneas se superpondrán: {{names}}.",
     "ots_intro": "Esta competición acepta inscripciones en el lugar. Las personas inscritas el mismo día no están en el WCIF, así que hay algunas cosas que corregir a mano:",
     "ots_blanks": "Usa para ellas las acreditaciones, fichas de primera vez y hojas en blanco (una página de cada una).",
     "ots_ids": "Añade a cada una en el sitio web de la WCA (y en WCA Live) antes de ingresar resultados: sus hojas no tienen ID hasta entonces.",

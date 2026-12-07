@@ -282,6 +282,8 @@
     "no_groups": "Aucun groupe n'a encore été assigné pour cette compétition, donc le nombre de feuilles affiche 0. Assignez d'abord les groupes (dans Groupifier ou sur le site de la WCA), puis revenez ici. Vous pouvez tout de même générer le suivi d'horaire et les badges entre-temps.",
     "stage_split_prefilled": "Le tour 2 est prérempli avec les personnes du tour 1, qui ne sont pas encore affectées à une scène : il reste donc un seul PDF. Les autres tours sont tout de même divisés par scène.",
     "merge_rounds_large": "Tous les tours sont regroupés dans un seul très gros PDF de feuilles de score. Sa génération peut être lente et échouer sur cet ordinateur. Si c'est le cas, activez la division ci-dessous.",
+    "nametag_duties_overflow_h": "Ces badges ont trop d'attributions de groupes pour tenir sur une carte horizontale, leurs lignes vont donc se chevaucher : {{names}}. Les badges verticaux ont plus de place.",
+    "nametag_duties_overflow": "Ces badges ont trop d'attributions de groupes pour tenir, leurs lignes vont donc se chevaucher : {{names}}.",
     "ots_intro": "Cette compétition accepte les inscriptions sur place. Les personnes inscrites le jour même ne sont pas dans le WCIF, donc quelques éléments sont à corriger à la main :",
     "ots_blanks": "Utilisez pour elles les badges, fiches pour les nouveaux participants et feuilles vierges (une page de chaque).",
     "ots_ids": "Ajoutez chacune d'elles sur le site de la WCA (et dans WCA Live) avant de saisir les résultats : leurs feuilles n'ont pas d'identifiant d'ici là.",

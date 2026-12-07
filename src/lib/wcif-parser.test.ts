@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { subStageLabel, parseWCIF } from './wcif-parser';
+import { subStageLabel, parseWCIF, stageColour } from './wcif-parser';
 import { parseStaffCsv } from './staffCsv';
 import { DEFAULT_DOCUMENTS, hasUnassignedIntermediate } from './generationScope';
 import type { ScorecardEntry, CoverEntry, ScorecardData, NametTagEntry } from './wcif-parser';
@@ -424,6 +424,53 @@ describe('stage keys from room names', () => {
       childActivities: [], scrambleSets: [],
     }]);
     expect(stagesOf(twoStages('Blue Stage', 'Red Stage', [general]))).toEqual(['blue', 'red']);
+  });
+});
+
+describe('stageColour', () => {
+  it.each([
+    ['Blue Stage', 'Blue'], ['Scène Rouge', 'Rouge'], ['Scène Bleue', 'Bleue'],
+    ['Escenario Amarillo', 'Amarillo'], ['Palco Vermelho', 'Vermelho'], ['Sala Morada', 'Morada'],
+    ['scène verte', 'Verte'], ['Scène ROUGE', 'Rouge'], ['Escenario Marrón', 'Marrón'],
+  ])('%s → %s', (name, colour) => expect(stageColour(name)).toBe(colour));
+
+  it.each(['Main Hall', 'General', 'Stage 2', 'Café', ''])('%s is not a stage', (name) =>
+    expect(stageColour(name)).toBeNull());
+});
+
+describe('nametag duty lines name the stage colour', () => {
+  // Groups 1-2 on room A, 1-2 on room B: the same numbers on both stages.
+  const build = (nameA: string, nameB: string, persons: Person[]) => {
+    const rA = room(nameA, [act('333', 1, [ch(100, '333', 1, 1), ch(101, '333', 1, 2)])]);
+    const rB = room(nameB, [act('333', 1, [ch(102, '333', 1, 1), ch(103, '333', 1, 2)])]);
+    return parseWCIF(mkWCIF([evt('333', [rSpec('a')])], [rA, rB], persons), cfg()).nametags;
+  };
+
+  it('English rooms: "Red 1", with judging on another stage kept apart', () => {
+    const [tag] = build('Blue Stage', 'Red Stage', [per(1, [{ aid: 102 }], { staff: { 'staff-judge': [100] } })]);
+    expect(tag.compete).toEqual(['3x3x3: Red 1']);
+    expect(tag.judge).toEqual(['3x3x3: Blue 1']);
+  });
+
+  it('French rooms keep their own colour words', () => {
+    const [tag] = build('Scène Bleue', 'Scène Rouge', [per(1, [{ aid: 102 }])]);
+    expect(tag.compete).toEqual(['3x3x3: Rouge 1']);
+  });
+
+  it('the same group number on both stages lists both, not one merged "Group 1"', () => {
+    const [tag] = build('Blue Stage', 'Red Stage', [per(1, [], { staff: { 'staff-judge': [100, 102, 103] } })]);
+    expect(tag.judge).toEqual(['3x3x3: Blue 1 & Red 1 & Red 2']);
+  });
+
+  it('a round held in one coloured room still names it', () => {
+    const r = room('Red Stage', [act('333', 1, [ch(100, '333', 1, 1)])]);
+    const [tag] = parseWCIF(mkWCIF([evt('333', [rSpec('a')])], [r], [per(1, [{ aid: 100 }])]), cfg()).nametags;
+    expect(tag.compete).toEqual(['3x3x3: Red 1']);
+  });
+
+  it('rooms without a colour keep "Group N"', () => {
+    const [tag] = build('Main Hall', 'Side Room', [per(1, [], { staff: { 'staff-judge': [100, 101] } })]);
+    expect(tag.judge).toEqual(['3x3x3: Group 1 & 2']);
   });
 });
 

@@ -16,6 +16,7 @@ import {
 } from './layoutConstants';
 import './fontSetup';
 import { badgeFs, compNameFs, compNameW, fitLineFs, nametagName, NAME_LINE_HEIGHT, textWidth } from './nameFit';
+import { DUTY_LINE_GAP, DUTY_LINE_HEIGHT, DUTY_ROW_GAP, nametagDutyFit } from './nametagDuties';
 
 // Not "WCA Live": that site is being retired, the registrant number outlives it.
 const ID_PREFIX = 'ID: ';
@@ -88,14 +89,14 @@ function badgeColors(role: NametTagRole) {
 function DutyLines({ duties, fontSize }: { duties: string[]; fontSize: number }) {
   const sorted = [...duties].sort();
   return (
-    <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', rowGap: 2, columnGap: textWidth('    ', fontSize, false) }}>
+    <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', rowGap: DUTY_LINE_GAP, columnGap: textWidth('    ', fontSize, false) }}>
       {sorted.map((duty, i) => {
         const sep = duty.indexOf(': ');
-        if (sep === -1) return <Text key={i} style={{ fontSize }}>{duty}</Text>;
+        if (sep === -1) return <Text key={i} style={{ fontSize, lineHeight: DUTY_LINE_HEIGHT }}>{duty}</Text>;
         const event = duty.slice(0, sep).replace(/ /g, NBSP);
         const group = duty.slice(sep + 2).replace(/ /g, NBSP);
         return (
-          <Text key={i} style={{ fontSize }}>
+          <Text key={i} style={{ fontSize, lineHeight: DUTY_LINE_HEIGHT }}>
             <Text style={{ fontFamily: FONT }}>{event + NBSP}</Text>
             <Text style={{ fontFamily: FONT_BOLD }}>{group}</Text>
           </Text>
@@ -235,23 +236,18 @@ function FrontPanel({ entry, panelW, panelH, pos, compName, qr, logoMode, logoDa
     { label: nametTagStrings.run,      duties: entry.run      },
   ].filter(r => r.duties.length > 0);
 
-  const totalItems = rows.reduce((sum, r) => sum + r.duties.length, 0);
-  const dutyFs = Math.max(5, Math.min(NAMETAG_DUTY_LABEL.fs, NAMETAG_DUTY_LABEL.fs - Math.max(0, totalItems - 8) * 0.12));
-
-  // Estimate whether space-evenly is safe. Assumes ~2 items/line, lineH = fontSize * 1.4.
-  // Compact always spreads: its rows keep a 2pt gap, and Yoga top-packs space-evenly on overflow.
-  const lineH = dutyFs * 1.4;
-  const estLines = rows.reduce((sum, r) => sum + Math.ceil(r.duties.length / 2), 0);
-  const estH = (estLines + rows.length) * lineH;
-  const spaceEvenly = compact || estH < (panelH - nametagTopSectionH(logoMode)) * 0.90;
+  const { fs, roomy } = nametagDutyFit(entry, panelW, panelH, logoMode, compact);
+  // Compact cards always spread their rows: when the rows overflow, space-evenly packs them from
+  // the top, the same as not spreading.
+  const spaceEvenly = compact || roomy;
 
   return frame(<>
     <PanelTop entry={entry} panelW={panelW} compName={compName} titleText={entry.titleFront} logoMode={logoMode} logoDataUrl={logoDataUrl} compact={compact} />
-    <View style={[s.dutiesSection, spaceEvenly ? { justifyContent: 'space-evenly' } : {}, compact ? { rowGap: 2 } : {}]}>
+    <View style={[s.dutiesSection, spaceEvenly ? { justifyContent: 'space-evenly' } : {}, compact ? { rowGap: DUTY_ROW_GAP } : {}]}>
       {rows.map(({ label, duties }) => (
-        <View key={label} style={[s.dutyRow, spaceEvenly ? {} : { marginBottom: 3 }]}>
-          <Text style={[s.dutyLabel, { fontSize: dutyFs }]}>{label}</Text>
-          <DutyLines duties={duties} fontSize={dutyFs} />
+        <View key={label} style={[s.dutyRow, spaceEvenly ? {} : { marginBottom: DUTY_ROW_GAP }]}>
+          <Text style={[s.dutyLabel, { fontSize: fs, lineHeight: DUTY_LINE_HEIGHT }]}>{label}</Text>
+          <DutyLines duties={duties} fontSize={fs} />
         </View>
       ))}
     </View>

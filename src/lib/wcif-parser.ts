@@ -4,7 +4,7 @@ import { getStrings, getEventName, getFirstTimerSlipStrings, getNametTagTitleStr
 import { packSlipPages } from '../pdf/firstTimerSlipLines';
 import { buildScheduleDays, scheduleLabels, type CheckingDay, type ScheduleDay } from './scheduleRows';
 import { cmp } from './sort';
-import { markSharedFirstNames } from './splitName';
+import { fold, markSharedFirstNames } from './splitName';
 import { matchStaff } from './staffCsv';
 import { getsNametag, isDelegateRole, isNonCompetingStaff, isOfficial, printedName } from './person';
 import { buildVenueSchedule, type VenueSchedule } from './venueSchedule';
@@ -65,10 +65,12 @@ function buildDuties(
   assignments: Assignment[],
   code: Assignment['assignmentCode'],
   activityCodeMap: Record<number, string>,
+  activityColour: Record<number, string | null>,
   shortNames: Record<string, string>,
   dutyGroup: (groupList: string) => string,
 ): string[] {
-  const byEvent: Record<string, Set<number>> = {};
+  // Keyed by "colour|group", so a group scheduled as several attempts is listed once.
+  const byEvent: Record<string, Map<string, { group: number; colour: string | null }>> = {};
   for (const a of assignments) {
     if (a.assignmentCode !== code) continue;
     const actCode = activityCodeMap[a.activityId];
@@ -76,16 +78,19 @@ function buildDuties(
     const parsed = parseActivityCode(actCode);
     const group = groupOf(parsed);
     if (!parsed || group === undefined) continue;
-    (byEvent[parsed.eventId] ??= new Set()).add(Number(group));
+    const colour = activityColour[a.activityId] ?? null;
+    (byEvent[parsed.eventId] ??= new Map()).set(`${colour}|${group}`, { group: Number(group), colour });
   }
 
-  if (Object.keys(byEvent).length === 0) return [];
-
   return Object.entries(byEvent)
-    .map(([eventId, groups]) => {
+    .map(([eventId, entries]) => {
       const shortName = shortNames[eventId] ?? eventId;
-      const groupList = [...groups].sort((a, b) => a - b).join(' & ');
-      return `${shortName}: ${dutyGroup(groupList)}`;
+      const sorted = [...entries.values()]
+        .sort((a, b) => a.group - b.group || cmp(a.colour ?? '', b.colour ?? ''));
+      const label = sorted.some((e) => e.colour)
+        ? sorted.map((e) => (e.colour ? `${e.colour} ${e.group}` : dutyGroup(String(e.group)))).join(' & ')
+        : dutyGroup(sorted.map((e) => e.group).join(' & '));
+      return `${shortName}: ${label}`;
     })
     .sort();
 }
@@ -332,6 +337,28 @@ function finalizeEntriesIntermediate(entries: ScorecardData[]): ScorecardData[] 
 // Group words that precede a group number in a group activity name, across locales.
 const GROUP_WORDS = new Set(['group', 'groupe', 'grupo', 'gruppe', 'gr']);
 
+// Colour words across every supported locale (en, fr, es, pt), accent-folded. The venue's
+// language need not match the nametag language, so all locales are checked at once.
+const STAGE_COLOURS = new Set([
+  'red', 'rouge', 'rojo', 'roja', 'vermelho', 'vermelha',
+  'blue', 'bleu', 'bleue', 'azul',
+  'green', 'vert', 'verte', 'verde',
+  'yellow', 'jaune', 'amarillo', 'amarilla', 'amarelo', 'amarela',
+  'orange', 'naranja', 'laranja',
+  'purple', 'violet', 'violette', 'violeta', 'morado', 'morada', 'roxo', 'roxa',
+  'pink', 'rose', 'rosa',
+  'black', 'noir', 'noire', 'negro', 'negra', 'preto', 'preta',
+  'white', 'blanc', 'blanche', 'blanco', 'blanca', 'branco', 'branca',
+  'grey', 'gray', 'gris', 'grise', 'cinza',
+  'brown', 'marron', 'brun', 'brune', 'marrom', 'castano', 'castanho', 'castanha',
+]);
+
+/** The first colour word in a room or group name, with only its first letter capitalised ("Scène ROUGE" → "Rouge"), or null. */
+export function stageColour(name: string): string | null {
+  const word = name.split(/[\s,.:;()/-]+/).find((w) => STAGE_COLOURS.has(fold(w)));
+  return word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : null;
+}
+
 /**
  * The stage named inside a group activity's own name, relative to its parent round's name.
  *
@@ -506,6 +533,9 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
   const activityRoom: Record<number, string> = {};
   // WCIF room order per group activity, the Group Overview's tiebreak within a start time.
   const activityRoomIdx: Record<number, number> = {};
+  // Stage colour per group activity, null when neither the stage named in the group's activity name
+  // (subStageLabel) nor its room's name has a colour word.
+  const activityColour: Record<number, string | null> = {};
   const startTimes: Record<string, number[]> = {};
   // Unique group codes (e.g. "g1", "g2") per round key - avoids double-counting when
   // one logical group runs simultaneously across multiple rooms/stages.
@@ -560,6 +590,8 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
         activityStage[child.id] = stage;
         activityRoom[child.id] = room.name;
         activityRoomIdx[child.id] = roomIdx;
+        // The group's own token first: a room packing several stages names them per group.
+        activityColour[child.id] = stageColour(token) ?? stageColour(room.name);
         if (!startTimes[child.startTime]) startTimes[child.startTime] = [];
         startTimes[child.startTime].push(child.id);
         // Unique codes, so one group split across rooms still counts once.
@@ -1168,7 +1200,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
 
     const registeredSet = new Set(nonCompeting ? [] : person.registration?.eventIds as string[]);
     const events = WCA_EVENT_ORDER.filter(e => registeredSet.has(e));
-    const dutyArgs = [shortNametTagNames, nametTagDutyStrings.dutyGroup] as const;
+    const dutyArgs = [activityColour, shortNametTagNames, nametTagDutyStrings.dutyGroup] as const;
 
     nametags.push({
       name,
@@ -1349,7 +1381,6 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
     const roundLabel = labels.roundLabel(eventId, roundNum);
     // Two stages number their groups from 1 each, so the stage has to qualify the label.
     const stage = (roundStages[rid]?.size ?? 1) > 1 ? activityStage[unit.id] : '';
-    // Same "Group N" wording as the nametag duty lines, so the two documents agree.
     const base = nametTagDutyStrings.dutyGroup(String(groupNum));
     // Attempts sit on different days; the group is only worth naming when there are several.
     const attempt = code.attempt === undefined ? null : labels.strings.attemptLabel(code.attempt);
