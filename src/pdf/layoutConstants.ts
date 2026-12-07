@@ -144,7 +144,7 @@ export const NAMETAG_COMPACT_NAME_H = 2 * NAMETAG_COMPACT_NAME_FS * 1.1;
 // Horizontal card styles: NametTagDocument draws with them and the QR budget adds them up.
 export const NAMETAG_COMPACT = {
   padTop: 7, padBottom: 6, gap: 3, compNameFs: 8.5, logoSmall: 14, logoLarge: 20,
-  badgeH: 16, badgeFs: 12, idFs: 9, idClear: 4, labelFs: 7, labelGap: 2, iconMax: 15,
+  badgeH: 16, badgeFs: 12, idFs: 9, idClear: 4, labelFs: 7, labelGap: 2, iconMax: 15, iconsBottom: 1,
   qrPitch: 91, // QR centres 45.5pt either side of the card's, as in the original
 } as const;
 
@@ -163,13 +163,13 @@ function compactBelowBadge(logoMode: NametTagLogoMode) {
   return inner - (header + c.gap) - (NAMETAG_COMPACT_NAME_H + c.gap) - c.badgeH;
 }
 
-// Height left for the duty rows on a horizontal card's front, under its icon row (a gap, the
-// icons, then a 1pt margin). `nameH` is the name as laid out: a one-line name leaves the second
-// line's budget to the duties.
+// Height left for the duty rows on a horizontal card's front, under its icon row. `nameH` is the
+// name as laid out: a one-line name leaves the second line's budget to the duties.
 export const nametagCompactDutyH = (logoMode: NametTagLogoMode, nameH: number, iconSz: number) =>
-  compactBelowBadge(logoMode) + NAMETAG_COMPACT_NAME_H - nameH - (NAMETAG_COMPACT.gap + iconSz + 1);
+  compactBelowBadge(logoMode) + NAMETAG_COMPACT_NAME_H - nameH - (NAMETAG_COMPACT.gap + iconSz + NAMETAG_COMPACT.iconsBottom);
 
-// Height left for the duty rows on a vertical card, under its fixed-height top section.
+// Vertical cards use the same panel padding as horizontal ones, so nametagDutyH subtracts the
+// NAMETAG_COMPACT padding too.
 export const nametagDutyH = (panelH: number, logoMode: NametTagLogoMode) =>
   panelH - 2 * NAMETAG_PANEL_BORDER - NAMETAG_COMPACT.padTop - NAMETAG_COMPACT.padBottom - nametagTopSectionH(logoMode);
 

@@ -201,8 +201,8 @@ export default function GeneratePage() {
 
                 {overfull.length > 0 && (
                   <WarningBanner>
-                    {t(settings.nametagLayout === 'horizontal' ? 'warnings.nametag_duties_overflow_h' : 'warnings.nametag_duties_overflow',
-                      { names: overfull.join(', ') })}
+                    {t('warnings.nametag_duties_overflow', { names: overfull.join(', ') })}
+                    {settings.nametagLayout === 'horizontal' && ` ${t('warnings.nametag_duties_vertical_hint')}`}
                   </WarningBanner>
                 )}
 

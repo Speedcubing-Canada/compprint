@@ -2,21 +2,20 @@ import type { ReactNode } from 'react';
 import { Document, Page, View, Text, Image, StyleSheet, Svg, Path } from '@react-pdf/renderer';
 import type { Style } from '@react-pdf/types';
 import { docMeta } from './docMeta';
-import type { CompetitionSettings, LiveResultsMode, NametTagLayout, NametTagLogoMode } from '../types/settings';
+import type { CompetitionSettings, LiveResultsMode, NametTagLogoMode } from '../types/settings';
 import type { NametTagEntry, NametTagRole } from '../lib/wcif-parser';
 import { EVENT_ICONS } from '../assets/events';
 import { getNametTagStrings, type NametTagStrings } from '../lib/i18n';
-import { resolveLogo } from '../lib/logo';
 import { qrPathData } from './qrPath';
 import {
-  NAMETAGS_PER_PAGE, NAMETAG_COMPACT as C, NAMETAG_COMPACT_NAME_FS, NAMETAG_COMPACT_NAME_H, NAMETAG_CONFIGS, NAMETAG_H, NAMETAG_PANEL_BORDER,
+  NAMETAGS_PER_PAGE, NAMETAG_COMPACT as C, NAMETAG_CONFIGS, NAMETAG_H, NAMETAG_PANEL_BORDER,
   NAMETAG_COMP_NAME_FS, NAMETAG_LOGO_GAP, NAMETAG_LOGO_SMALL, NAMETAG_PANEL_PAD, ICON_GAP, nametagInnerW, eventIconsVisible, nametagIconSize, liveQrTarget, nametagCompactQrSize, nametagHPositions, nametagNameH,
   nametagTopSectionH, NAMETAG_DUTY_LABEL,
   PDF_FONT as FONT, PDF_FONT_BOLD as FONT_BOLD,
 } from './layoutConstants';
 import './fontSetup';
-import { badgeFs, compNameFs, compNameW, fitLineFs, nametagName, NAME_LINE_HEIGHT, textWidth } from './nameFit';
-import { DUTY_LINE_GAP, DUTY_LINE_HEIGHT, DUTY_ROW_GAP, nametagDutyFit } from './nametagDuties';
+import { badgeFs, compactNametagName, compNameFs, compNameW, fitLineFs, nametagName, NAME_LINE_HEIGHT, textWidth } from './nameFit';
+import { DUTY_LINE_GAP, DUTY_LINE_HEIGHT, DUTY_ROW_GAP, dutyItemGap, dutyParts, frontShowsDuties, nametagDutyFit, nametagPanel, type NametagPanel } from './nametagDuties';
 
 // Not "WCA Live": that site is being retired, the registrant number outlives it.
 const ID_PREFIX = 'ID: ';
@@ -89,12 +88,12 @@ function badgeColors(role: NametTagRole) {
 function DutyLines({ duties, fontSize }: { duties: string[]; fontSize: number }) {
   const sorted = [...duties].sort();
   return (
-    <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', rowGap: DUTY_LINE_GAP, columnGap: textWidth('    ', fontSize, false) }}>
+    <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', rowGap: DUTY_LINE_GAP, columnGap: dutyItemGap(fontSize) }}>
       {sorted.map((duty, i) => {
-        const sep = duty.indexOf(': ');
-        if (sep === -1) return <Text key={i} style={{ fontSize, lineHeight: DUTY_LINE_HEIGHT }}>{duty}</Text>;
-        const event = duty.slice(0, sep).replace(/ /g, NBSP);
-        const group = duty.slice(sep + 2).replace(/ /g, NBSP);
+        const parts = dutyParts(duty);
+        if (!parts) return <Text key={i} style={{ fontSize, lineHeight: DUTY_LINE_HEIGHT }}>{duty}</Text>;
+        const event = parts.event.replace(/ /g, NBSP);
+        const group = parts.groups.replace(/ /g, NBSP);
         return (
           <Text key={i} style={{ fontSize, lineHeight: DUTY_LINE_HEIGHT }}>
             <Text style={{ fontFamily: FONT }}>{event + NBSP}</Text>
@@ -119,7 +118,7 @@ function PanelTop({ entry, panelW, compName, titleText, logoMode, logoDataUrl, c
   const { bg, fg } = badgeColors(entry.role);
   const c: Partial<typeof sc> = compact ? sc : {};
   const name = compact
-    ? nametagName(entry.name, panelW, NAMETAG_COMPACT_NAME_H, NAMETAG_COMPACT_NAME_FS)
+    ? compactNametagName(entry.name, panelW)
     : nametagName(entry.name, panelW, nametagNameH(logoMode));
   const icons = entry.events.filter(evId => EVENT_ICONS[evId]);
   const iconSz = nametagIconSize(panelW, icons.length, compact);
@@ -209,20 +208,18 @@ function PanelFrame({ pos, panelW, panelH, children }: {
   );
 }
 
-function FrontPanel({ entry, panelW, panelH, pos, compName, qr, logoMode, logoDataUrl, qrBothSides, qrSize, nametTagStrings, compact = false }: {
-  entry: NametTagEntry; panelW: number; panelH: number;
+function FrontPanel({ entry, panel, pos, compName, qr, qrSize, nametTagStrings }: {
+  entry: NametTagEntry; panel: NametagPanel;
   pos: { left: number; top: number }; compName: string;
-  qr: QrConfig;
-  logoMode: NametTagLogoMode; logoDataUrl: string | null;
-  qrBothSides: boolean; qrSize: number;
+  qr: QrConfig; qrSize: number;
   nametTagStrings: NametTagStrings;
-  compact?: boolean;
 }) {
+  const { panelW, panelH, logoMode, logoDataUrl, compact } = panel;
   const frame = (children: ReactNode) => (
     <PanelFrame pos={pos} panelW={panelW} panelH={panelH}>{children}</PanelFrame>
   );
 
-  if (qrBothSides || entry.nonCompeting) {
+  if (!frontShowsDuties(entry, panel)) {
     return frame(<>
       <PanelTop entry={entry} panelW={panelW} compName={compName} titleText={entry.titleFront} logoMode={logoMode} logoDataUrl={logoDataUrl} compact={compact} showEvents={eventIconsVisible({ isQrSide: true, compact })} />
       <QrSection entry={entry} qr={qr} qrSize={qrSize} strings={nametTagStrings} compact={compact} />
@@ -236,16 +233,13 @@ function FrontPanel({ entry, panelW, panelH, pos, compName, qr, logoMode, logoDa
     { label: nametTagStrings.run,      duties: entry.run      },
   ].filter(r => r.duties.length > 0);
 
-  const { fs, roomy } = nametagDutyFit(entry, panelW, panelH, logoMode, compact);
-  // Compact cards always spread their rows: when the rows overflow, space-evenly packs them from
-  // the top, the same as not spreading.
-  const spaceEvenly = compact || roomy;
+  const { fs } = nametagDutyFit(entry, panel);
 
   return frame(<>
     <PanelTop entry={entry} panelW={panelW} compName={compName} titleText={entry.titleFront} logoMode={logoMode} logoDataUrl={logoDataUrl} compact={compact} />
-    <View style={[s.dutiesSection, spaceEvenly ? { justifyContent: 'space-evenly' } : {}, compact ? { rowGap: DUTY_ROW_GAP } : {}]}>
+    <View style={s.dutiesSection}>
       {rows.map(({ label, duties }) => (
-        <View key={label} style={[s.dutyRow, spaceEvenly ? {} : { marginBottom: DUTY_ROW_GAP }]}>
+        <View key={label} style={s.dutyRow}>
           <Text style={[s.dutyLabel, { fontSize: fs, lineHeight: DUTY_LINE_HEIGHT }]}>{label}</Text>
           <DutyLines duties={duties} fontSize={fs} />
         </View>
@@ -286,7 +280,7 @@ const s = StyleSheet.create({
   badgeText:  { fontSize: BADGE_FS, textAlign: 'center', fontFamily: FONT_BOLD },
   iconsRow:   { flexDirection: 'row', justifyContent: 'center', alignItems: 'center', marginTop: 5, marginBottom: 3 },
   wcaId:      { fontSize: ID_FS, textAlign: 'center', marginBottom: 4, color: '#222', fontFamily: FONT },
-  dutiesSection: { flexDirection: 'column', flex: 1 },
+  dutiesSection: { flexDirection: 'column', flex: 1, rowGap: DUTY_ROW_GAP, justifyContent: 'space-evenly' },
   dutyRow:    { flexDirection: 'row', alignItems: 'flex-start' },
   dutyLabel:  { fontFamily: FONT_BOLD, width: NAMETAG_DUTY_LABEL.w, flexShrink: 0 },
   qrSection:  { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14 },
@@ -302,7 +296,7 @@ const sc = StyleSheet.create({
   logoLarge:  { height: C.logoLarge, marginBottom: C.gap },
   badge:      { height: C.badgeH, marginBottom: 0 },
   badgeText:  { fontSize: C.badgeFs },
-  iconsRow:   { marginTop: C.gap, marginBottom: 1 },
+  iconsRow:   { marginTop: C.gap, marginBottom: C.iconsBottom },
   idSlot:     { flex: 1, justifyContent: 'center', paddingVertical: C.idClear },
   wcaId:      { fontSize: C.idFs, textAlign: 'center', color: '#222', fontFamily: FONT },
   qrRow:      { flexShrink: 0, flexDirection: 'row', justifyContent: 'center' },
@@ -315,9 +309,9 @@ interface Props {
 }
 
 export function NametTagDocument({ nametags, settings }: Props) {
-  const layout: NametTagLayout = settings.nametagLayout ?? 'vertical';
-  const horizontal = layout === 'horizontal';
-  const { competitionId, competitionName, nametagLogoMode, nametagQrMode } = settings;
+  const panel = nametagPanel(settings);
+  const { compact: horizontal, logoMode, logoDataUrl } = panel;
+  const { competitionId, competitionName } = settings;
   const qr: QrConfig = {
     mode: settings.liveResultsMode,
     competitionId,
@@ -325,10 +319,6 @@ export function NametTagDocument({ nametags, settings }: Props) {
     wcaLivePersonIds: settings.wcaLivePersonIds,
   };
 
-  // A custom logo wins; otherwise the bundled SCC one, when enabled.
-  const logoDataUrl = resolveLogo(settings);
-  const logoMode: NametTagLogoMode = logoDataUrl ? nametagLogoMode : 'hidden';
-  const qrBothSides = nametagQrMode === 'both-sides';
   const nametTagStrings = getNametTagStrings(settings.language);
   // The back is printed in the secondary language, like its title.
   const backStrings = getNametTagStrings(settings.secondaryLanguage ?? settings.language);
@@ -352,14 +342,10 @@ export function NametTagDocument({ nametags, settings }: Props) {
               if (!frontPos || !backPos) return [];
               return [
                 <FrontPanel
-                  key={`f${ei}`} entry={entry}
-                  panelW={panelW} panelH={panelH} pos={frontPos}
+                  key={`f${ei}`} entry={entry} panel={panel} pos={frontPos}
                   compName={competitionName}
-                  qr={qr}
-                  logoMode={logoMode} logoDataUrl={logoDataUrl}
-                  qrBothSides={qrBothSides} qrSize={qrSize}
+                  qr={qr} qrSize={qrSize}
                   nametTagStrings={nametTagStrings}
-                  compact={true}
                 />,
                 <BackPanel
                   key={`b${ei}`} entry={entry}
@@ -396,14 +382,10 @@ export function NametTagDocument({ nametags, settings }: Props) {
             if (!frontPos || !backPos) return [];
             return [
               <FrontPanel
-                key={`f${ei}`} entry={entry}
-                panelW={panelW} panelH={panelH} pos={frontPos}
+                key={`f${ei}`} entry={entry} panel={panel} pos={frontPos}
                 compName={competitionName}
-                qr={qr}
-                logoMode={logoMode} logoDataUrl={logoDataUrl}
-                qrBothSides={qrBothSides} qrSize={qrSize}
+                qr={qr} qrSize={qrSize}
                 nametTagStrings={nametTagStrings}
-                compact={false}
               />,
               <BackPanel
                 key={`b${ei}`} entry={entry}

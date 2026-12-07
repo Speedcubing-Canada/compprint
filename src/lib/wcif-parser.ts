@@ -4,7 +4,7 @@ import { getStrings, getEventName, getFirstTimerSlipStrings, getNametTagTitleStr
 import { packSlipPages } from '../pdf/firstTimerSlipLines';
 import { buildScheduleDays, scheduleLabels, type CheckingDay, type ScheduleDay } from './scheduleRows';
 import { cmp } from './sort';
-import { fold, markSharedFirstNames } from './splitName';
+import { markSharedFirstNames } from './splitName';
 import { matchStaff } from './staffCsv';
 import { getsNametag, isDelegateRole, isNonCompetingStaff, isOfficial, printedName } from './person';
 import { buildVenueSchedule, type VenueSchedule } from './venueSchedule';
@@ -65,12 +65,12 @@ function buildDuties(
   assignments: Assignment[],
   code: Assignment['assignmentCode'],
   activityCodeMap: Record<number, string>,
-  activityColour: Record<number, string | null>,
+  stageOf: (activityId: number, roundId: string) => string | null,
   shortNames: Record<string, string>,
   dutyGroup: (groupList: string) => string,
 ): string[] {
-  // Keyed by "colour|group", so a group scheduled as several attempts is listed once.
-  const byEvent: Record<string, Map<string, { group: number; colour: string | null }>> = {};
+  // Group numbers per stage, per event. A Set, so a group scheduled as several attempts is listed once.
+  const byEvent: Record<string, Map<string | null, Set<number>>> = {};
   for (const a of assignments) {
     if (a.assignmentCode !== code) continue;
     const actCode = activityCodeMap[a.activityId];
@@ -78,18 +78,20 @@ function buildDuties(
     const parsed = parseActivityCode(actCode);
     const group = groupOf(parsed);
     if (!parsed || group === undefined) continue;
-    const colour = activityColour[a.activityId] ?? null;
-    (byEvent[parsed.eventId] ??= new Map()).set(`${colour}|${group}`, { group: Number(group), colour });
+    const stages = byEvent[parsed.eventId] ??= new Map();
+    const stage = stageOf(a.activityId, roundIdOf(parsed));
+    if (!stages.has(stage)) stages.set(stage, new Set());
+    stages.get(stage)!.add(Number(group));
   }
 
   return Object.entries(byEvent)
-    .map(([eventId, entries]) => {
+    .map(([eventId, stages]) => {
       const shortName = shortNames[eventId] ?? eventId;
-      const sorted = [...entries.values()]
-        .sort((a, b) => a.group - b.group || cmp(a.colour ?? '', b.colour ?? ''));
-      const label = sorted.some((e) => e.colour)
-        ? sorted.map((e) => (e.colour ? `${e.colour} ${e.group}` : dutyGroup(String(e.group)))).join(' & ')
-        : dutyGroup(sorted.map((e) => e.group).join(' & '));
+      const label = [...stages]
+        .map(([stage, groups]) => ({ stage, groups: [...groups].sort((a, b) => a - b) }))
+        .sort((a, b) => a.groups[0] - b.groups[0] || cmp(a.stage ?? '', b.stage ?? ''))
+        .map(({ stage, groups }) => (stage ? `${stage} ${groups.join(' & ')}` : dutyGroup(groups.join(' & '))))
+        .join(', ');
       return `${shortName}: ${label}`;
     })
     .sort();
@@ -337,28 +339,6 @@ function finalizeEntriesIntermediate(entries: ScorecardData[]): ScorecardData[] 
 // Group words that precede a group number in a group activity name, across locales.
 const GROUP_WORDS = new Set(['group', 'groupe', 'grupo', 'gruppe', 'gr']);
 
-// Colour words across every supported locale (en, fr, es, pt), accent-folded. The venue's
-// language need not match the nametag language, so all locales are checked at once.
-const STAGE_COLOURS = new Set([
-  'red', 'rouge', 'rojo', 'roja', 'vermelho', 'vermelha',
-  'blue', 'bleu', 'bleue', 'azul',
-  'green', 'vert', 'verte', 'verde',
-  'yellow', 'jaune', 'amarillo', 'amarilla', 'amarelo', 'amarela',
-  'orange', 'naranja', 'laranja',
-  'purple', 'violet', 'violette', 'violeta', 'morado', 'morada', 'roxo', 'roxa',
-  'pink', 'rose', 'rosa',
-  'black', 'noir', 'noire', 'negro', 'negra', 'preto', 'preta',
-  'white', 'blanc', 'blanche', 'blanco', 'blanca', 'branco', 'branca',
-  'grey', 'gray', 'gris', 'grise', 'cinza',
-  'brown', 'marron', 'brun', 'brune', 'marrom', 'castano', 'castanho', 'castanha',
-]);
-
-/** The first colour word in a room or group name, with only its first letter capitalised ("Scène ROUGE" → "Rouge"), or null. */
-export function stageColour(name: string): string | null {
-  const word = name.split(/[\s,.:;()/-]+/).find((w) => STAGE_COLOURS.has(fold(w)));
-  return word ? word.charAt(0).toUpperCase() + word.slice(1).toLowerCase() : null;
-}
-
 /**
  * The stage named inside a group activity's own name, relative to its parent round's name.
  *
@@ -533,9 +513,6 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
   const activityRoom: Record<number, string> = {};
   // WCIF room order per group activity, the Group Overview's tiebreak within a start time.
   const activityRoomIdx: Record<number, number> = {};
-  // Stage colour per group activity, null when neither the stage named in the group's activity name
-  // (subStageLabel) nor its room's name has a colour word.
-  const activityColour: Record<number, string | null> = {};
   const startTimes: Record<string, number[]> = {};
   // Unique group codes (e.g. "g1", "g2") per round key - avoids double-counting when
   // one logical group runs simultaneously across multiple rooms/stages.
@@ -590,8 +567,6 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
         activityStage[child.id] = stage;
         activityRoom[child.id] = room.name;
         activityRoomIdx[child.id] = roomIdx;
-        // The group's own token first: a room packing several stages names them per group.
-        activityColour[child.id] = stageColour(token) ?? stageColour(room.name);
         if (!startTimes[child.startTime]) startTimes[child.startTime] = [];
         startTimes[child.startTime].push(child.id);
         // Unique codes, so one group split across rooms still counts once.
@@ -1160,6 +1135,12 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
     return titles.competitor(isFemale);
   }
 
+  const capitalize = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
+  // Named only when the round runs on several stages, as on the scorecards and the group overview, so a
+  // name tag and its scorecard name the same stage.
+  const dutyStage = (activityId: number, roundId: string) =>
+    (roundStages[roundId]?.size ?? 1) > 1 && activityStage[activityId] ? capitalize(activityStage[activityId]) : null;
+
   const nametags: NametTagEntry[] = [];
   const firstTimers: FirstTimerEntry[] = [];
   const staffTeam = matchStaff(wcif.persons, settings.staffCsv, settings.staffNametags).labels;
@@ -1200,7 +1181,8 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
 
     const registeredSet = new Set(nonCompeting ? [] : person.registration?.eventIds as string[]);
     const events = WCA_EVENT_ORDER.filter(e => registeredSet.has(e));
-    const dutyArgs = [activityColour, shortNametTagNames, nametTagDutyStrings.dutyGroup] as const;
+    const duties = (code: Assignment['assignmentCode']) =>
+      buildDuties(person.assignments, code, activityCode, dutyStage, shortNametTagNames, nametTagDutyStrings.dutyGroup);
 
     nametags.push({
       name,
@@ -1213,10 +1195,10 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
       titleFront: staffTitle ?? resolveTitle(nametTagTitles.front, role, isFemale),
       titleBack:  staffTitle ?? resolveTitle(nametTagTitles.back,  role, isFemale),
       events,
-      compete:  buildDuties(person.assignments, 'competitor',      activityCode, ...dutyArgs),
-      scramble: buildDuties(person.assignments, 'staff-scrambler', activityCode, ...dutyArgs),
-      judge:    buildDuties(person.assignments, 'staff-judge',     activityCode, ...dutyArgs),
-      run:      buildDuties(person.assignments, 'staff-runner',    activityCode, ...dutyArgs),
+      compete:  duties('competitor'),
+      scramble: duties('staff-scrambler'),
+      judge:    duties('staff-judge'),
+      run:      duties('staff-runner'),
       ...(nonCompeting ? { nonCompeting } : {}),
       ...(settings.nametagCompetitorId && !nonCompeting ? { competitorId: person.registrantId } : {}),
     });
@@ -1364,8 +1346,6 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
     Date.parse(a.unit.startTime) - Date.parse(b.unit.startTime)
     || (activityRoomIdx[a.unit.id] ?? 0) - (activityRoomIdx[b.unit.id] ?? 0)
     || a.code.group - b.code.group);
-
-  const capitalize = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
 
   const isEmptyGroup = (b: OverviewBucket) =>
     b.competitors.length === 0 && b.scramblers.length === 0

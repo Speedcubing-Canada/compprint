@@ -5,67 +5,103 @@ import type { CompetitionSettings, NametTagLogoMode } from '../types/settings';
 import type { NametTagEntry } from '../lib/wcif-parser';
 import { resolveLogo } from '../lib/logo';
 import {
-  NAMETAG_CONFIGS, NAMETAG_COMPACT_NAME_FS, NAMETAG_COMPACT_NAME_H, NAMETAG_DUTY_LABEL, NAMETAG_H,
+  NAMETAG_CONFIGS, NAMETAG_DUTY_LABEL, NAMETAG_H,
   nametagCompactDutyH, nametagDutyH, nametagIconSize, nametagInnerW,
 } from './layoutConstants';
-import { NAME_LINE_HEIGHT, nametagName, textWidth } from './nameFit';
+import { compactNametagName, NAME_LINE_HEIGHT, textWidth } from './nameFit';
 
-// NametTagDocument draws duty lines with this line height and these gaps, so dutyRowsH below
-// matches the render. Each item ("3x3x3: Red 1") is drawn unbroken, so it must fit the duty
-// column (the card's inner width minus the label column) whole.
+// NametTagDocument draws duty lines with DUTY_LINE_HEIGHT, DUTY_LINE_GAP between wrapped lines and
+// DUTY_ROW_GAP between rows, so dutyRowsH below matches the render. Each item ("3x3x3: Red 1") is
+// drawn unbroken, so it must fit the duty column (the card's inner width minus the label column)
+// whole.
 export const DUTY_LINE_HEIGHT = 1.2;
 export const DUTY_LINE_GAP = 2;
 export const DUTY_ROW_GAP = 3;
 export const DUTY_MIN_FS = 4.5;
+// textWidth ignores kerning, and the PDF's bold font kerns some groups slightly wider. Without
+// KERN_SLACK a row measured as one line can wrap to two on paper.
+const KERN_SLACK = 1;
 
-/** Height of the duty rows wrapped as NametTagDocument wraps them, or Infinity when one item is wider than the column. */
-export function dutyRowsH(rows: string[][], columnW: number, fs: number): number {
-  const gap = textWidth('    ', fs, false);
+export const dutyItemGap = (fs: number) => textWidth('    ', fs, false);
+
+/** A duty item's event name and its groups, or null for an item with no ": ". */
+export function dutyParts(duty: string): { event: string; groups: string } | null {
+  const sep = duty.indexOf(': ');
+  return sep === -1 ? null : { event: duty.slice(0, sep), groups: duty.slice(sep + 2) };
+}
+
+// The item's width at 1pt: the event name in regular, a space (printed as a non-breaking space of
+// the same width), then the groups in bold.
+function itemWidth(duty: string) {
+  const parts = dutyParts(duty);
+  return parts ? textWidth(`${parts.event} `, 1, false) + textWidth(parts.groups, 1, true) : textWidth(duty, 1, false);
+}
+
+// Height of the duty rows wrapped as NametTagDocument wraps them, from item widths at 1pt, or
+// Infinity when one item is wider than the column.
+function dutyRowsH(rows: number[][], columnW: number, fs: number): number {
+  const width = columnW - KERN_SLACK;
+  const gap = dutyItemGap(fs);
   let lines = 0;
   for (const items of rows) {
     let x = Infinity;
-    for (const duty of items) {
-      const sep = duty.indexOf(': ');
-      // A duty item is drawn as the event name in regular, a non-breaking space, then the groups in
-      // bold. The colon is not printed.
-      const w = sep === -1 ? textWidth(duty, fs, false)
-        : textWidth(`${duty.slice(0, sep)} `, fs, false) + textWidth(duty.slice(sep + 2), fs, true);
-      if (w > columnW) return Infinity;
-      if (x + gap + w > columnW) { lines++; x = w; } else x += gap + w;
+    for (const w1 of items) {
+      const w = w1 * fs;
+      if (w > width) return Infinity;
+      if (x + gap + w > width) { lines++; x = w; } else x += gap + w;
     }
   }
   return lines * fs * DUTY_LINE_HEIGHT + (lines - rows.length) * DUTY_LINE_GAP + Math.max(0, rows.length - 1) * DUTY_ROW_GAP;
 }
 
 /**
- * The size a tag's duty lines print at: the largest quarter point up to the label size that fits
- * the front panel, but never below DUTY_MIN_FS. `fits` is false when even that size overflows,
- * and the rows then overlap on paper. `roomy` leaves enough spare height to spread the rows out.
+ * The front panel's layout and size, the logo, and whether QR codes print on both sides, as a
+ * document's settings print them.
  */
-export function nametagDutyFit(entry: NametTagEntry, panelW: number, panelH: number, logoMode: NametTagLogoMode, compact: boolean) {
-  const rows = [entry.compete, entry.scramble, entry.judge, entry.run].filter(r => r.length > 0);
-  const columnW = nametagInnerW(panelW) - NAMETAG_DUTY_LABEL.w;
-  let availH = nametagDutyH(panelH, logoMode);
-  if (compact) {
-    const name = nametagName(entry.name, panelW, NAMETAG_COMPACT_NAME_H, NAMETAG_COMPACT_NAME_FS);
-    const nameH = name.text.split('\n').length * name.fontSize * NAME_LINE_HEIGHT;
-    const icons = entry.events.length;
-    availH = nametagCompactDutyH(logoMode, nameH, icons ? nametagIconSize(panelW, icons, true) : 0);
-  }
-  let fs = NAMETAG_DUTY_LABEL.fs;
-  while (fs > DUTY_MIN_FS && dutyRowsH(rows, columnW, fs) > availH) fs -= 0.25;
-  const h = dutyRowsH(rows, columnW, fs);
-  return { fs, fits: h <= availH, roomy: h < availH * 0.9 };
-}
-
-/** Names on the tags whose duties do not fit their front panel at DUTY_MIN_FS. */
-export function overfullNametags(nametags: NametTagEntry[], settings: CompetitionSettings): string[] {
-  // Both-sides QR mode prints QR codes on the front instead of duties, as do non-competing staff tags.
-  if (settings.nametagQrMode === 'both-sides') return [];
+export function nametagPanel(settings: CompetitionSettings) {
   const compact = settings.nametagLayout === 'horizontal';
   const { panelW, panelH } = compact ? NAMETAG_H : NAMETAG_CONFIGS[settings.paperFormat];
-  const logoMode = resolveLogo(settings) ? settings.nametagLogoMode : 'hidden';
+  const logoDataUrl = resolveLogo(settings);
+  const logoMode: NametTagLogoMode = logoDataUrl ? settings.nametagLogoMode : 'hidden';
+  return { compact, panelW, panelH, logoDataUrl, logoMode, qrBothSides: settings.nametagQrMode === 'both-sides' };
+}
+export type NametagPanel = ReturnType<typeof nametagPanel>;
+
+/** Whether the front prints duties. Both-sides QR mode and non-competing staff print QR codes there instead. */
+export const frontShowsDuties = (entry: NametTagEntry, panel: NametagPanel) => !panel.qrBothSides && !entry.nonCompeting;
+
+function dutySpace(entry: NametTagEntry, { compact, panelW, panelH, logoMode }: NametagPanel) {
+  const rows = [entry.compete, entry.scramble, entry.judge, entry.run].filter(r => r.length > 0).map(r => r.map(itemWidth));
+  const columnW = nametagInnerW(panelW) - NAMETAG_DUTY_LABEL.w;
+  if (!compact) return { rows, columnW, availH: nametagDutyH(panelH, logoMode) };
+  const name = compactNametagName(entry.name, panelW);
+  const nameH = name.text.split('\n').length * name.fontSize * NAME_LINE_HEIGHT;
+  const icons = entry.events.length;
+  return { rows, columnW, availH: nametagCompactDutyH(logoMode, nameH, icons ? nametagIconSize(panelW, icons, true) : 0) };
+}
+
+/**
+ * The size a tag's duty lines print at: the largest quarter point up to NAMETAG_DUTY_LABEL.fs that
+ * fits the front panel, but never below DUTY_MIN_FS. `availH` is the duty section's height and `spare`
+ * what the rows leave of it at that size. A negative `spare` means even DUTY_MIN_FS overflows,
+ * and the rows squeeze together on paper.
+ */
+export function nametagDutyFit(entry: NametTagEntry, panel: NametagPanel) {
+  const { rows, columnW, availH } = dutySpace(entry, panel);
+  let fs = NAMETAG_DUTY_LABEL.fs;
+  while (fs > DUTY_MIN_FS && dutyRowsH(rows, columnW, fs) > availH) fs -= 0.25;
+  const spare = availH - dutyRowsH(rows, columnW, fs);
+  return { fs, availH, spare, fits: spare >= 0 };
+}
+
+/** Names on the tags whose front prints duties that do not fit it even at DUTY_MIN_FS. */
+export function overfullNametags(nametags: NametTagEntry[], settings: CompetitionSettings): string[] {
+  const panel = nametagPanel(settings);
   return nametags
-    .filter(t => !t.nonCompeting && !nametagDutyFit(t, panelW, panelH, logoMode, compact).fits)
+    .filter(t => {
+      if (!frontShowsDuties(t, panel)) return false;
+      const { rows, columnW, availH } = dutySpace(t, panel);
+      return dutyRowsH(rows, columnW, DUTY_MIN_FS) > availH;
+    })
     .map(t => t.name);
 }

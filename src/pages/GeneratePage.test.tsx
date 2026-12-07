@@ -196,7 +196,7 @@ describe('GeneratePage', () => {
     useBc({ nametagLayout: 'horizontal' });
     renderWithProviders(<GeneratePage />, { auth: signedInAuth });
     await downloadButton();
-    expect(overflowWarning()?.textContent).toMatch(/horizontal card.*Vertical name tags have more room/);
+    expect(overflowWarning()?.textContent).toMatch(/too many group assignments.*Vertical name tags have more room/);
   });
 
   it('shows no overflow warning when every name tag fits', async () => {
