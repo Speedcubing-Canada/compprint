@@ -491,6 +491,21 @@ describe('nametag duty lines name the stage as the scorecards do', () => {
     expect(parsed.nametags[0].compete).toEqual(['3x3x3: Red 1, Red room 2']);
   });
 
+  it('a room named exactly like another room\'s stage keeps apart, on one stage or several', () => {
+    const redStage = room('Red Stage', [act('333', 1, [ch(100, '333', 1, 1)])]);
+    const blueStage = room('Blue Stage', [act('333', 1, [ch(101, '333', 1, 1)])]);
+    const red = room('Red', [act('333', 2, [ch(102, '333', 2, 2)])]);
+    const single = parseWCIF(mkWCIF([evt('333', [rSpec('a'), rSpec('a')])], [redStage, blueStage, red],
+      [per(1, [{ aid: 100 }, { aid: 102 }])]), cfg());
+    expect(single.nametags[0].compete).toEqual(['3x3x3: Red stage 1, Red 2']);
+
+    const blue = room('Blue', [act('333', 2, [ch(103, '333', 2, 2)])]);
+    const green = room('Green', [act('333', 2, [ch(104, '333', 2, 2)])]);
+    const multi = parseWCIF(mkWCIF([evt('333', [rSpec('a'), rSpec('a')])], [redStage, blueStage, blue, green],
+      [per(1, [{ aid: 101 }, { aid: 103 }])]), cfg());
+    expect(multi.nametags[0].compete).toEqual(['3x3x3: Blue stage 1, Blue 2']);
+  });
+
   it('a later round in a room split into stages by group names uses the room name', () => {
     const named = (c: ChildActivity, name: string) => ({ ...c, name: `3x3x3 Round 1 ${name}` });
     const r = room('Main Hall', [

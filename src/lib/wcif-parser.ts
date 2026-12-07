@@ -526,6 +526,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
   const roundGroupCodes: Record<string, Set<string>> = {};
   const roundStages: Record<string, Set<string>> = {}; // distinct stage colors per round key
   const isMultiStage = (rid: string) => (roundStages[rid]?.size ?? 1) > 1;
+  const roomStaged = new Set<number>();
 
   // A stage key is whatever distinguishes the rooms running THAT round; words shared by all of
   // them carry no information and are dropped ("Blue Stage"/"Red Stage" → blue/red). Scoped per
@@ -541,6 +542,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
   }
 
   const allRooms = wcif.schedule.venues.flatMap((v) => v.rooms);
+  const roomKey = (i: number) => allRooms[i].name.trim().toLowerCase();
   const roomTz = wcif.schedule.venues.flatMap((v) => v.rooms.map(() => v.timezone));
   // Only rooms that host groups: check-in/lunch/tutorial rooms would dilute the shared words.
   const roundRoomIdx = new Map<string, number[]>();
@@ -564,13 +566,14 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
     for (const activity of room.activities) {
       const code = parseActivityCode(activity.activityCode);
       const roundKey = code ? roundIdOf(code) : '';
-      const color = stageKey.get(`${roundKey}|${roomIdx}`) ?? room.name.trim().toLowerCase();
+      const color = stageKey.get(`${roundKey}|${roomIdx}`) ?? roomKey(roomIdx);
       // A room that packs several stages names them in its groups instead. Prefixed with the
       // room key only when the round also spans rooms, so two rooms' "Red" stay distinct.
       const sharesRound = (roundRoomIdx.get(roundKey)?.length ?? 1) > 1;
       for (const child of groupUnitsOf(activity)) {
         const token = subStageLabel(activity.name, child.name).trim().toLowerCase();
         const stage = !token ? color : sharesRound ? `${color} ${token}` : token;
+        if (!token) roomStaged.add(child.id);
         activityCode[child.id] = child.activityCode;
         activityStage[child.id] = stage;
         activityRoom[child.id] = room.name;
@@ -1145,28 +1148,34 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
   // Each room keeps one name on the whole line, the one its earliest multi-stage round gave it
   // ("Red" from "Red Stage"/"Blue Stage", even where round 2's scorecards say "Red stage").
   // A name another room already holds falls back to the full room name, else two rooms' groups
-  // would merge into one "Red 1 & 2".
+  // would merge into one "Red 1 & 2". If the full room name is taken too (a room named just "Red"
+  // beside "Red Stage"), every room of the event goes by its full name, for the same reason.
   const eventRoomStage = new Map<string, Map<number, string>>();
-  const multiStageRounds = [...roundRoomIdx.keys()].filter(isMultiStage)
-    .map((rid) => parseActivityCode(rid)!).sort((a, b) => a.round - b.round);
-  for (const code of multiStageRounds) {
-    const rid = roundIdOf(code);
+  // In an event with a multi-stage round, a room no multi-stage round uses takes its stage key
+  // from the earliest round that hosts it.
+  // Multi-stage rounds must sort before single-stage ones, for two reasons. The skip below needs
+  // an event to have its eventRoomStage entry as soon as any of its rounds is multi-stage. And a
+  // single-stage round must not name a room before that room's earliest multi-stage round does.
+  const rounds = [...roundRoomIdx.keys()].map((rid) => ({ rid, code: parseActivityCode(rid)! }))
+    .sort((a, b) => Number(isMultiStage(b.rid)) - Number(isMultiStage(a.rid)) || a.code.round - b.code.round);
+  for (const { rid, code } of rounds) {
+    if (!isMultiStage(rid) && !eventRoomStage.has(code.eventId)) continue;
     const rooms = eventRoomStage.get(code.eventId) ?? new Map<number, string>();
-    const taken = new Set(rooms.values());
     for (const i of roundRoomIdx.get(rid)!) {
       const key = stageKey.get(`${rid}|${i}`)!;
-      if (!rooms.has(i)) rooms.set(i, taken.has(key) ? allRooms[i].name.trim().toLowerCase() : key);
+      if (!rooms.has(i)) rooms.set(i, [...rooms.values()].includes(key) ? roomKey(i) : key);
     }
     eventRoomStage.set(code.eventId, rooms);
   }
+  for (const rooms of eventRoomStage.values())
+    if (new Set(rooms.values()).size < rooms.size) for (const i of rooms.keys()) rooms.set(i, roomKey(i));
   const dutyStage = (activityId: number, code: ActivityCode) => {
     const rooms = eventRoomStage.get(code.eventId);
     if (!rooms) return null;
-    const idx = activityRoomIdx[activityId];
     // Groups that name their stage ("Red Group 1", "Blue Group 1" in one room) keep that stage:
     // the room's name would merge Red and Blue into one.
-    const stage = activityStage[activityId] === stageKey.get(`${roundIdOf(code)}|${idx}`)
-      ? rooms.get(idx) ?? activityStage[activityId]
+    const stage = roomStaged.has(activityId)
+      ? rooms.get(activityRoomIdx[activityId]) ?? activityStage[activityId]
       : activityStage[activityId];
     return stage ? capitalize(stage) : null;
   };
