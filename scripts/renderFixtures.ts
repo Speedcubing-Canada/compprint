@@ -13,6 +13,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { mock } from 'node:test';
 import React from 'react';
 import { renderToBuffer } from '@react-pdf/renderer';
 
@@ -34,6 +35,11 @@ import { corpusWcif } from '../src/test/corpus';
 import { buildPdfJobs } from '../src/lib/pdfJobs';
 import { jobElement } from '../src/pdf/jobElement';
 import { scorecardsPerPage } from '../src/pdf/layoutConstants';
+
+// A first-timer slip drops its parental-consent line once the competitor turns 18, so with
+// the real date the output changes on the day a fixture person turns 18. The pinned date
+// must give every fixture first-timer the same under/over-18 status as in tests/pdf-baseline/.
+mock.timers.enable({ apis: ['Date'], now: new Date('2026-05-30T12:00:00') });
 
 const __dir = dirname(fileURLToPath(import.meta.url));
 // ../../current-output is outside the git repo, so CI overrides this.
