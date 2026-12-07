@@ -67,11 +67,15 @@ export function nametagPanel(settings: CompetitionSettings) {
 }
 export type NametagPanel = ReturnType<typeof nametagPanel>;
 
+/** The front's duty rows in print order, without empty ones. `kind` is the row's label key in NametTagStrings. */
+export const dutyRows = (entry: NametTagEntry) =>
+  (['compete', 'scramble', 'judge', 'run'] as const).map(kind => ({ kind, duties: entry[kind] })).filter(r => r.duties.length > 0);
+
 /** Whether the front prints duties. Both-sides QR mode and non-competing staff print QR codes there instead. */
 export const frontShowsDuties = (entry: NametTagEntry, panel: NametagPanel) => !panel.qrBothSides && !entry.nonCompeting;
 
 function dutySpace(entry: NametTagEntry, { compact, panelW, panelH, logoMode }: NametagPanel) {
-  const rows = [entry.compete, entry.scramble, entry.judge, entry.run].filter(r => r.length > 0).map(r => r.map(itemWidth));
+  const rows = dutyRows(entry).map(r => r.duties.map(itemWidth));
   const columnW = nametagInnerW(panelW) - NAMETAG_DUTY_LABEL.w;
   if (!compact) return { rows, columnW, availH: nametagDutyH(panelH, logoMode) };
   const name = compactNametagName(entry.name, panelW);
@@ -84,7 +88,8 @@ function dutySpace(entry: NametTagEntry, { compact, panelW, panelH, logoMode }: 
  * The size a tag's duty lines print at: the largest quarter point up to NAMETAG_DUTY_LABEL.fs that
  * fits the front panel, but never below DUTY_MIN_FS. `availH` is the duty section's height and `spare`
  * what the rows leave of it at that size. A negative `spare` means even DUTY_MIN_FS overflows,
- * and the rows squeeze together on paper.
+ * and the rows squeeze together on paper. `spare` is -Infinity when one item is wider than the duty
+ * column even at DUTY_MIN_FS: items never wrap, so that item runs past the panel's edge.
  */
 export function nametagDutyFit(entry: NametTagEntry, panel: NametagPanel) {
   const { rows, columnW, availH } = dutySpace(entry, panel);
@@ -94,14 +99,20 @@ export function nametagDutyFit(entry: NametTagEntry, panel: NametagPanel) {
   return { fs, availH, spare, fits: spare >= 0 };
 }
 
-/** Names on the tags whose front prints duties that do not fit it even at DUTY_MIN_FS. */
-export function overfullNametags(nametags: NametTagEntry[], settings: CompetitionSettings): string[] {
+/**
+ * Names on the tags whose front prints duties that do not fit it even at DUTY_MIN_FS. `tooWide` tags
+ * have an item longer than the duty column, usually from a long stage name. `crowded` tags have too
+ * many lines for the panel's height.
+ */
+export function overfullNametags(nametags: NametTagEntry[], settings: CompetitionSettings) {
   const panel = nametagPanel(settings);
-  return nametags
-    .filter(t => {
-      if (!frontShowsDuties(t, panel)) return false;
-      const { rows, columnW, availH } = dutySpace(t, panel);
-      return dutyRowsH(rows, columnW, DUTY_MIN_FS) > availH;
-    })
-    .map(t => t.name);
+  const crowded: string[] = [];
+  const tooWide: string[] = [];
+  for (const t of nametags) {
+    if (!frontShowsDuties(t, panel)) continue;
+    const { spare } = nametagDutyFit(t, panel);
+    if (spare === -Infinity) tooWide.push(t.name);
+    else if (spare < 0) crowded.push(t.name);
+  }
+  return { crowded, tooWide };
 }

@@ -26,10 +26,19 @@ describe('nametagDutyFit', () => {
 });
 
 describe('overfullNametags', () => {
+  const none = { crowded: [], tooWide: [] };
+
   it('skips fronts that print QR codes instead of duties', () => {
-    expect(overfullNametags(tags, settings({ nametagLayout: 'horizontal' }))).not.toEqual([]);
-    expect(overfullNametags(tags, settings({ nametagLayout: 'horizontal', nametagQrMode: 'both-sides' }))).toEqual([]);
+    expect(overfullNametags(tags, settings({ nametagLayout: 'horizontal' })).crowded).not.toEqual([]);
+    expect(overfullNametags(tags, settings({ nametagLayout: 'horizontal', nametagQrMode: 'both-sides' }))).toEqual(none);
     const staff = tags.map(t => ({ ...t, nonCompeting: true }));
-    expect(overfullNametags(staff, settings({ nametagLayout: 'horizontal' }))).toEqual([]);
+    expect(overfullNametags(staff, settings({ nametagLayout: 'horizontal' }))).toEqual(none);
+  });
+
+  it('tells one item too long for a line apart from too many lines', () => {
+    const base = { ...tags[0]!, nonCompeting: undefined, compete: [], scramble: [], judge: [], run: [] };
+    const long = { ...base, name: 'Long', compete: ['3x3x3: Gymnase principal du centre sportif municipal, salle omnisports du deuxième étage 1'] };
+    const many = { ...base, name: 'Many', judge: Array.from({ length: 60 }, (_, i) => `Event ${i}: Red 1 & Blue 2 & Orange 3`) };
+    expect(overfullNametags([long, many], settings({ nametagLayout: 'horizontal' }))).toEqual({ crowded: ['Many'], tooWide: ['Long'] });
   });
 });

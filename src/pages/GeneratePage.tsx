@@ -73,7 +73,7 @@ export default function GeneratePage() {
   );
 
   const overfull = useMemo(
-    () => (effectiveParsed && settings ? overfullNametags(effectiveParsed.nametags, settings) : []),
+    () => (effectiveParsed && settings ? overfullNametags(effectiveParsed.nametags, settings) : { crowded: [], tooWide: [] }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [effectiveParsed, settingsKey],
   );
@@ -199,11 +199,15 @@ export default function GeneratePage() {
                   <WarningBanner>{t('warnings.stage_split_prefilled')}</WarningBanner>
                 )}
 
-                {overfull.length > 0 && (
+                {overfull.crowded.length > 0 && (
                   <WarningBanner>
-                    {t('warnings.nametag_duties_overflow', { names: overfull.join(', ') })}
+                    {t('warnings.nametag_duties_overflow', { names: overfull.crowded.join(', ') })}
                     {settings.nametagLayout === 'horizontal' && ` ${t('warnings.nametag_duties_vertical_hint')}`}
                   </WarningBanner>
+                )}
+
+                {overfull.tooWide.length > 0 && (
+                  <WarningBanner>{t('warnings.nametag_duties_too_wide', { names: overfull.tooWide.join(', ') })}</WarningBanner>
                 )}
 
                 {hasOversizedPdf(jobs.filter(j => j.kind === 'scorecards' && j.mergedRounds), settings.scorecardsA6) && (

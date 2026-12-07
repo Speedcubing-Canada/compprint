@@ -15,7 +15,7 @@ import {
 } from './layoutConstants';
 import './fontSetup';
 import { badgeFs, compactNametagName, compNameFs, compNameW, fitLineFs, nametagName, NAME_LINE_HEIGHT, textWidth } from './nameFit';
-import { DUTY_LINE_GAP, DUTY_LINE_HEIGHT, DUTY_ROW_GAP, dutyItemGap, dutyParts, frontShowsDuties, nametagDutyFit, nametagPanel, type NametagPanel } from './nametagDuties';
+import { DUTY_LINE_GAP, DUTY_LINE_HEIGHT, DUTY_ROW_GAP, dutyItemGap, dutyParts, dutyRows, frontShowsDuties, nametagDutyFit, nametagPanel, type NametagPanel } from './nametagDuties';
 
 // Not "WCA Live": that site is being retired, the registrant number outlives it.
 const ID_PREFIX = 'ID: ';
@@ -86,10 +86,9 @@ function badgeColors(role: NametTagRole) {
 
 // Each item is its own Text, so no dash artifacts. Items sit four spaces apart, as in the originals.
 function DutyLines({ duties, fontSize }: { duties: string[]; fontSize: number }) {
-  const sorted = [...duties].sort();
   return (
     <View style={{ flex: 1, flexDirection: 'row', flexWrap: 'wrap', rowGap: DUTY_LINE_GAP, columnGap: dutyItemGap(fontSize) }}>
-      {sorted.map((duty, i) => {
+      {duties.map((duty, i) => {
         const parts = dutyParts(duty);
         if (!parts) return <Text key={i} style={{ fontSize, lineHeight: DUTY_LINE_HEIGHT }}>{duty}</Text>;
         const event = parts.event.replace(/ /g, NBSP);
@@ -226,21 +225,14 @@ function FrontPanel({ entry, panel, pos, compName, qr, qrSize, nametTagStrings }
     </>);
   }
 
-  const rows = [
-    { label: nametTagStrings.compete,  duties: entry.compete  },
-    { label: nametTagStrings.scramble, duties: entry.scramble },
-    { label: nametTagStrings.judge,    duties: entry.judge    },
-    { label: nametTagStrings.run,      duties: entry.run      },
-  ].filter(r => r.duties.length > 0);
-
   const { fs } = nametagDutyFit(entry, panel);
 
   return frame(<>
     <PanelTop entry={entry} panelW={panelW} compName={compName} titleText={entry.titleFront} logoMode={logoMode} logoDataUrl={logoDataUrl} compact={compact} />
     <View style={s.dutiesSection}>
-      {rows.map(({ label, duties }) => (
-        <View key={label} style={s.dutyRow}>
-          <Text style={[s.dutyLabel, { fontSize: fs, lineHeight: DUTY_LINE_HEIGHT }]}>{label}</Text>
+      {dutyRows(entry).map(({ kind, duties }) => (
+        <View key={kind} style={s.dutyRow}>
+          <Text style={[s.dutyLabel, { fontSize: fs, lineHeight: DUTY_LINE_HEIGHT }]}>{nametTagStrings[kind]}</Text>
           <DutyLines duties={duties} fontSize={fs} />
         </View>
       ))}

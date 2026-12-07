@@ -456,6 +456,18 @@ describe('nametag duty lines name the stage as the scorecards do', () => {
     expect(tag.judge).toEqual(['3x3x3: Main hall 1 & 2']);
   });
 
+  it('a later round on one stage still names its stage, as round 1 named it', () => {
+    const rA = room('Blue Stage', [act('333', 1, [ch(100, '333', 1, 1), ch(101, '333', 1, 2)])]);
+    const rB = room('Red Stage', [
+      act('333', 1, [ch(102, '333', 1, 1), ch(103, '333', 1, 2)]),
+      act('333', 2, [ch(104, '333', 2, 1), ch(105, '333', 2, 2)]),
+    ]);
+    const rC = room('Side Room', [act('333', 3, [ch(106, '333', 3, 1)])]);
+    const parsed = parseWCIF(mkWCIF([evt('333', [rSpec('a'), rSpec('a'), rSpec('a')])], [rA, rB, rC],
+      [per(1, [{ aid: 102 }, { aid: 105 }, { aid: 106 }])]), cfg());
+    expect(parsed.nametags[0].compete).toEqual(['3x3x3: Red 1 & 2, Side room 1']);
+  });
+
   it('a round on one stage keeps "Group N", even in a room named after a colour', () => {
     const r = room('Green Room', [act('333', 1, [ch(100, '333', 1, 1), ch(101, '333', 1, 2)])]);
     const parsed = parseWCIF(mkWCIF([evt('333', [rSpec('a')])], [r], [per(1, [{ aid: 101 }])]), cfg());

@@ -284,6 +284,7 @@
     "merge_rounds_large": "Todas as rodadas estão juntas em um único PDF de súmulas muito grande. A geração pode ser lenta e falhar neste computador. Se acontecer, ative a divisão abaixo.",
     "nametag_duties_overflow": "Estes crachás têm atribuições de grupos demais para caber, então as linhas vão ficar apertadas ou se sobrepor: {{names}}.",
     "nametag_duties_vertical_hint": "Os crachás verticais têm mais espaço.",
+    "nametag_duties_too_wide": "Estes crachás têm uma atribuição de grupo longa demais para uma linha, então ela vai ficar cortada na borda: {{names}}. Nomes de sala mais curtos no cronograma da WCA resolvem isso.",
     "ots_intro": "Esta competição aceita inscrições no local. Quem se inscreve no dia não está no WCIF, então algumas coisas precisam ser corrigidas à mão:",
     "ots_blanks": "Use para essas pessoas os crachás, fichas de novato e súmulas em branco (uma página de cada).",
     "ots_ids": "Adicione cada uma no site da WCA (e no WCA Live) antes de lançar os resultados: as súmulas delas não têm ID até lá.",

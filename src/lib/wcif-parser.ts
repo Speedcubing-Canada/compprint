@@ -65,7 +65,7 @@ function buildDuties(
   assignments: Assignment[],
   code: Assignment['assignmentCode'],
   activityCodeMap: Record<number, string>,
-  stageOf: (activityId: number, roundId: string) => string | null,
+  stageOf: (activityId: number, code: ActivityCode) => string | null,
   shortNames: Record<string, string>,
   dutyGroup: (groupList: string) => string,
 ): string[] {
@@ -79,7 +79,7 @@ function buildDuties(
     const group = groupOf(parsed);
     if (!parsed || group === undefined) continue;
     const stages = byEvent[parsed.eventId] ??= new Map();
-    const stage = stageOf(a.activityId, roundIdOf(parsed));
+    const stage = stageOf(a.activityId, parsed);
     if (!stages.has(stage)) stages.set(stage, new Set());
     stages.get(stage)!.add(Number(group));
   }
@@ -374,6 +374,8 @@ function mergeAttemptTime(list: AttemptTime[], t: AttemptTime): void {
 }
 
 // An attempt-scheduled round (MBLD or FMC) is one group.
+const capitalize = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
+
 function groupOf(c: ActivityCode | null): string | undefined {
   if (c?.group !== undefined) return String(c.group);
   return c?.attempt !== undefined ? '1' : undefined;
@@ -518,6 +520,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
   // one logical group runs simultaneously across multiple rooms/stages.
   const roundGroupCodes: Record<string, Set<string>> = {};
   const roundStages: Record<string, Set<string>> = {}; // distinct stage colors per round key
+  const isMultiStage = (rid: string) => (roundStages[rid]?.size ?? 1) > 1;
 
   // A stage key is whatever distinguishes the rooms running THAT round; words shared by all of
   // them carry no information and are dropped ("Blue Stage"/"Red Stage" → blue/red). Scoped per
@@ -702,12 +705,12 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
   // One group per stage: "Red 1". There is no "of N" to add, and the competitor still has to
   // be told which stage to go to.
   function stageGroupLabel(colour: string, gNum: string): string {
-    return `${colour.charAt(0).toUpperCase() + colour.slice(1)} ${gNum}`;
+    return `${capitalize(colour)} ${gNum}`;
   }
 
   function resolveGroupLabel(rid: string, gNum: string, colour: string, total: number): string {
     // A round confined to one stage has nothing to name.
-    if ((roundStages[rid]?.size ?? 1) <= 1) return simpleGroupLabel(gNum, total);
+    if (!isMultiStage(rid)) return simpleGroupLabel(gNum, total);
     return total > 1 ? buildGroupLabel(gNum, colour, total) : stageGroupLabel(colour, gNum);
   }
 
@@ -986,11 +989,10 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
   // Finals: blank entries (station numbers only when single group in single stage, and it fits)
   for (const { eventId, roundNum, rid, groups } of Object.values(finalsRounds)) {
     const totalGroups = groups[0]?.totalGroups ?? groups.length;
-    const numStages = roundStages[rid]?.size ?? 1;
     // One logical group across simultaneous stages: each gets its own labeled stack.
-    const isMultiStageSingleGroup = totalGroups === 1 && numStages > 1;
+    const isMultiStageSingleGroup = totalGroups === 1 && isMultiStage(rid);
     // Station numbers only for one group in one stage: event+round already names the stack.
-    const canBeStationary = settings.finalStationNumbers && totalGroups === 1 && numStages <= 1;
+    const canBeStationary = settings.finalStationNumbers && totalGroups === 1 && !isMultiStage(rid);
     const stageCount = isMultiStageSingleGroup ? groups.length : totalGroups;
     const field = roundFieldSize[rid];
 
@@ -1029,8 +1031,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
   // Semi-finals: always blank (same structure as finals)
   for (const { eventId, roundNum, rid, groups } of Object.values(semisRounds)) {
     const totalGroups = groups[0]?.totalGroups ?? groups.length;
-    const numStages = roundStages[rid]?.size ?? 1;
-    const isMultiStageSingleGroup = totalGroups === 1 && numStages > 1;
+    const isMultiStageSingleGroup = totalGroups === 1 && isMultiStage(rid);
     const stageCount = isMultiStageSingleGroup ? groups.length : totalGroups;
     const field = roundFieldSize[rid];
 
@@ -1062,8 +1063,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
   // Intermediate round 2
   for (const { eventId, roundNum, rid, groups, minTs } of Object.values(round2Rounds)) {
     const totalGroups = groups[0]?.totalGroups ?? groups.length;
-    const numStages = roundStages[rid]?.size ?? 1;
-    const isMultiStageSingleGroup = totalGroups === 1 && numStages > 1;
+    const isMultiStageSingleGroup = totalGroups === 1 && isMultiStage(rid);
     const stageCount = isMultiStageSingleGroup ? groups.length : totalGroups;
     const field = roundFieldSize[rid];
 
@@ -1135,11 +1135,25 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
     return titles.competitor(isFemale);
   }
 
-  const capitalize = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
-  // Named only when the round runs on several stages, as on the scorecards and the group overview, so a
-  // name tag and its scorecard name the same stage.
-  const dutyStage = (activityId: number, roundId: string) =>
-    (roundStages[roundId]?.size ?? 1) > 1 && activityStage[activityId] ? capitalize(activityStage[activityId]) : null;
+  // A duty line lists every round of an event, so once any round runs on several stages, every
+  // group names its stage (else "Group 2" from round 2 would sit beside "Red 1" from round 1).
+  // A room used alone in a later round keeps its multi-stage name ("Red", not "Red stage").
+  const eventRoomStage = new Map<string, Map<number, string>>();
+  for (const [rid, idxs] of roundRoomIdx) {
+    if (!isMultiStage(rid)) continue;
+    const eventId = parseActivityCode(rid)!.eventId;
+    const rooms = eventRoomStage.get(eventId) ?? new Map<number, string>();
+    for (const i of idxs) rooms.set(i, stageKey.get(`${rid}|${i}`)!);
+    eventRoomStage.set(eventId, rooms);
+  }
+  const dutyStage = (activityId: number, code: ActivityCode) => {
+    const rooms = eventRoomStage.get(code.eventId);
+    if (!rooms) return null;
+    const stage = isMultiStage(roundIdOf(code))
+      ? activityStage[activityId]
+      : rooms.get(activityRoomIdx[activityId]) ?? activityStage[activityId];
+    return stage ? capitalize(stage) : null;
+  };
 
   const nametags: NametTagEntry[] = [];
   const firstTimers: FirstTimerEntry[] = [];
@@ -1360,7 +1374,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
     const tz = roomTz[activityRoomIdx[unit.id]];
     const roundLabel = labels.roundLabel(eventId, roundNum);
     // Two stages number their groups from 1 each, so the stage has to qualify the label.
-    const stage = (roundStages[rid]?.size ?? 1) > 1 ? activityStage[unit.id] : '';
+    const stage = isMultiStage(rid) ? activityStage[unit.id] : '';
     const base = nametTagDutyStrings.dutyGroup(String(groupNum));
     // Attempts sit on different days; the group is only worth naming when there are several.
     const attempt = code.attempt === undefined ? null : labels.strings.attemptLabel(code.attempt);
