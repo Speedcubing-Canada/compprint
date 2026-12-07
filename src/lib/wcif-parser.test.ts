@@ -468,6 +468,51 @@ describe('nametag duty lines name the stage as the scorecards do', () => {
     expect(parsed.nametags[0].compete).toEqual(['3x3x3: Red 1 & 2, Side room 1']);
   });
 
+  it('a room keeps the name its earliest multi-stage round gave it, on every round', () => {
+    // Side Room comes first in the WCIF, so WCIF order lists round 2 before round 1. Red Stage
+    // must still get round 1's name ("Red"), not round 2's ("Red stage").
+    const side = room('Side Room', [act('333', 2, [ch(104, '333', 2, 1)])]);
+    const red = room('Red Stage', [
+      act('333', 1, [ch(100, '333', 1, 1)]), act('333', 2, [ch(102, '333', 2, 2)]), act('333', 3, [ch(106, '333', 3, 3)]),
+    ]);
+    const blue = room('Blue Stage', [act('333', 1, [ch(101, '333', 1, 1)])]);
+    const parsed = parseWCIF(mkWCIF([evt('333', [rSpec('a'), rSpec('a'), rSpec('a')])], [side, red, blue],
+      [per(1, [{ aid: 100 }, { aid: 102 }, { aid: 106 }])]), cfg());
+    expect(parsed.nametags[0].compete).toEqual(['3x3x3: Red 1 & 2 & 3']);
+  });
+
+  it('two rooms that would both be "Red" keep apart', () => {
+    const redStage = room('Red Stage', [act('333', 1, [ch(100, '333', 1, 1)])]);
+    const blueStage = room('Blue Stage', [act('333', 1, [ch(101, '333', 1, 1)])]);
+    const redRoom = room('Red Room', [act('333', 2, [ch(102, '333', 2, 2)])]);
+    const greenRoom = room('Green Room', [act('333', 2, [ch(103, '333', 2, 2)])]);
+    const parsed = parseWCIF(mkWCIF([evt('333', [rSpec('a'), rSpec('a')])], [redStage, blueStage, redRoom, greenRoom],
+      [per(1, [{ aid: 100 }, { aid: 102 }])]), cfg());
+    expect(parsed.nametags[0].compete).toEqual(['3x3x3: Red 1, Red room 2']);
+  });
+
+  it('a later round in a room split into stages by group names uses the room name', () => {
+    const named = (c: ChildActivity, name: string) => ({ ...c, name: `3x3x3 Round 1 ${name}` });
+    const r = room('Main Hall', [
+      { ...act('333', 1, [named(ch(100, '333', 1, 1), 'Red Group 1'), named(ch(101, '333', 1, 1), 'Blue Group 1')]), name: '3x3x3 Round 1' },
+      act('333', 2, [ch(102, '333', 2, 1), ch(103, '333', 2, 2)]),
+    ]);
+    const parsed = parseWCIF(mkWCIF([evt('333', [rSpec('a'), rSpec('a')])], [r], [per(1, [{ aid: 100 }, { aid: 103 }])]), cfg());
+    expect(parsed.nametags[0].compete).toEqual(['3x3x3: Red 1, Main hall 2']);
+  });
+
+  it('a later FMC attempt in another room is not another stage', () => {
+    const attempt = (n: number) => ({ ...act('333fm', 1, []), activityCode: `333fm-r1-a${n}` });
+    const [mainA1, sideA1, mainA2] = [attempt(1), attempt(1), attempt(2)];
+    const wcif = mkWCIF([evt('333fm', [rSpec('2')])], [room('Main Hall', [mainA1, mainA2]), room('Side Room', [sideA1])], [
+      per(1, [{ aid: sideA1.id }, { aid: mainA2.id }]),
+      per(2, [], { staff: { 'staff-judge': [mainA2.id] } }),
+    ]);
+    const [p1, p2] = parseWCIF(wcif, cfg()).nametags;
+    expect(p1.compete).toEqual(['FMC: Side room 1']);
+    expect(p2.judge).toEqual(['FMC: Main hall 1']);
+  });
+
   it('a round on one stage keeps "Group N", even in a room named after a colour', () => {
     const r = room('Green Room', [act('333', 1, [ch(100, '333', 1, 1), ch(101, '333', 1, 2)])]);
     const parsed = parseWCIF(mkWCIF([evt('333', [rSpec('a')])], [r], [per(1, [{ aid: 101 }])]), cfg());

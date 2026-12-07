@@ -69,15 +69,20 @@ function buildDuties(
   shortNames: Record<string, string>,
   dutyGroup: (groupList: string) => string,
 ): string[] {
+  const mine = assignments.flatMap((a) => {
+    const parsed = a.assignmentCode === code && activityCodeMap[a.activityId]
+      ? parseActivityCode(activityCodeMap[a.activityId]) : null;
+    const group = groupOf(parsed);
+    return parsed && group !== undefined ? [{ a, parsed, group, pile: `${roundIdOf(parsed)}|${group}` }] : [];
+  });
+  // A competitor with attempt 1 has their scorecard pile labelled with that room, so their later
+  // attempts in another room are not another stage.
+  const firstAttempt = new Set(mine.filter(({ parsed }) => parsed.attempt === 1).map(({ pile }) => pile));
+
   // Group numbers per stage, per event. A Set, so a group scheduled as several attempts is listed once.
   const byEvent: Record<string, Map<string | null, Set<number>>> = {};
-  for (const a of assignments) {
-    if (a.assignmentCode !== code) continue;
-    const actCode = activityCodeMap[a.activityId];
-    if (!actCode) continue;
-    const parsed = parseActivityCode(actCode);
-    const group = groupOf(parsed);
-    if (!parsed || group === undefined) continue;
+  for (const { a, parsed, group, pile } of mine) {
+    if ((parsed.attempt ?? 1) > 1 && firstAttempt.has(pile)) continue;
     const stages = byEvent[parsed.eventId] ??= new Map();
     const stage = stageOf(a.activityId, parsed);
     if (!stages.has(stage)) stages.set(stage, new Set());
@@ -373,9 +378,9 @@ function mergeAttemptTime(list: AttemptTime[], t: AttemptTime): void {
   if (t.endTime > cur.endTime) cur.endTime = t.endTime;
 }
 
-// An attempt-scheduled round (MBLD or FMC) is one group.
 const capitalize = (v: string) => v.charAt(0).toUpperCase() + v.slice(1);
 
+// An attempt-scheduled round (MBLD or FMC) is one group.
 function groupOf(c: ActivityCode | null): string | undefined {
   if (c?.group !== undefined) return String(c.group);
   return c?.attempt !== undefined ? '1' : undefined;
@@ -1137,21 +1142,32 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
 
   // A duty line lists every round of an event, so once any round runs on several stages, every
   // group names its stage (else "Group 2" from round 2 would sit beside "Red 1" from round 1).
-  // A room used alone in a later round keeps its multi-stage name ("Red", not "Red stage").
+  // Each room keeps one name on the whole line, the one its earliest multi-stage round gave it
+  // ("Red" from "Red Stage"/"Blue Stage", even where round 2's scorecards say "Red stage").
+  // A name another room already holds falls back to the full room name, else two rooms' groups
+  // would merge into one "Red 1 & 2".
   const eventRoomStage = new Map<string, Map<number, string>>();
-  for (const [rid, idxs] of roundRoomIdx) {
-    if (!isMultiStage(rid)) continue;
-    const eventId = parseActivityCode(rid)!.eventId;
-    const rooms = eventRoomStage.get(eventId) ?? new Map<number, string>();
-    for (const i of idxs) rooms.set(i, stageKey.get(`${rid}|${i}`)!);
-    eventRoomStage.set(eventId, rooms);
+  const multiStageRounds = [...roundRoomIdx.keys()].filter(isMultiStage)
+    .map((rid) => parseActivityCode(rid)!).sort((a, b) => a.round - b.round);
+  for (const code of multiStageRounds) {
+    const rid = roundIdOf(code);
+    const rooms = eventRoomStage.get(code.eventId) ?? new Map<number, string>();
+    const taken = new Set(rooms.values());
+    for (const i of roundRoomIdx.get(rid)!) {
+      const key = stageKey.get(`${rid}|${i}`)!;
+      if (!rooms.has(i)) rooms.set(i, taken.has(key) ? allRooms[i].name.trim().toLowerCase() : key);
+    }
+    eventRoomStage.set(code.eventId, rooms);
   }
   const dutyStage = (activityId: number, code: ActivityCode) => {
     const rooms = eventRoomStage.get(code.eventId);
     if (!rooms) return null;
-    const stage = isMultiStage(roundIdOf(code))
-      ? activityStage[activityId]
-      : rooms.get(activityRoomIdx[activityId]) ?? activityStage[activityId];
+    const idx = activityRoomIdx[activityId];
+    // Groups that name their stage ("Red Group 1", "Blue Group 1" in one room) keep that stage:
+    // the room's name would merge Red and Blue into one.
+    const stage = activityStage[activityId] === stageKey.get(`${roundIdOf(code)}|${idx}`)
+      ? rooms.get(idx) ?? activityStage[activityId]
+      : activityStage[activityId];
     return stage ? capitalize(stage) : null;
   };
 
