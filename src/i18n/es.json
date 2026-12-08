@@ -284,7 +284,7 @@
     "merge_rounds_large": "Todas las rondas se reúnen en un solo PDF de hojas de puntuación muy grande. Generarlo puede ser lento y fallar en esta computadora. Si pasa, activa la división abajo.",
     "nametag_duties_overflow": "Estas escarapelas tienen demasiadas asignaciones de grupos para caber, así que sus líneas quedarán apretadas o se superpondrán: {{names}}.",
     "nametag_duties_vertical_hint": "Las escarapelas verticales tienen más espacio.",
-    "nametag_duties_too_wide": "Estas escarapelas tienen una asignación de grupo demasiado larga para una línea, así que quedará cortada en el borde: {{names}}. Nombres de sala más cortos en el horario de la WCA lo solucionan.",
+    "nametag_duties_too_wide": "Estas escarapelas tienen una asignación de grupo demasiado larga para una línea, así que pasará a la línea siguiente: {{names}}. Nombres de sala más cortos en el horario de la WCA lo solucionan.",
     "ots_intro": "Esta competición acepta inscripciones en el lugar. Las personas inscritas el mismo día no están en el WCIF, así que hay algunas cosas que corregir a mano:",
     "ots_blanks": "Usa para ellas las escarapelas, fichas de primera vez y hojas en blanco (una página de cada una).",
     "ots_ids": "Añade a cada una en el sitio web de la WCA (y en WCA Live) antes de ingresar resultados: sus hojas no tienen ID hasta entonces.",

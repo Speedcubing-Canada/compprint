@@ -701,8 +701,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
 
   // Used when a round spans multiple stages: "Rouge 3 of 4", "Rouge 3 de 4", etc.
   function buildGroupLabel(gNum: string, colour: string, total: number): string {
-    const c = colour.charAt(0).toUpperCase() + colour.slice(1);
-    return strings.colorGroupLabel(c, gNum, total);
+    return strings.colorGroupLabel(capitalize(colour), gNum, total);
   }
 
   // Used when all groups for a round are in a single stage: "Group 1 of 3".

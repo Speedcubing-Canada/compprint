@@ -19,6 +19,11 @@ describe('nametagDutyFit', () => {
     expect(nametagDutyFit(light, horizontal)).toMatchObject({ fs: NAMETAG_DUTY_LABEL.fs, fits: true });
   });
 
+  it('keeps the size for an item that wraps at any size', () => {
+    const wide = { ...tags[0]!, compete: ['3x3x3: Gymnase principal du centre sportif municipal, salle omnisports du deuxième étage 1', 'Skewb: Red 1'], scramble: [], judge: [], run: [] };
+    expect(nametagDutyFit(wide, horizontal)).toMatchObject({ fs: NAMETAG_DUTY_LABEL.fs, tooWide: true, fits: false });
+  });
+
   it('stops at the size floor when nothing fits', () => {
     const huge = { ...tags[0]!, judge: Array.from({ length: 60 }, (_, i) => `Event ${i}: Red 1 & Blue 2 & Orange 3`) };
     expect(nametagDutyFit(huge, horizontal)).toMatchObject({ fs: DUTY_MIN_FS, fits: false });

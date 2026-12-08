@@ -284,7 +284,7 @@
     "merge_rounds_large": "All rounds are merged into one very large scorecard PDF. Generating it can be slow and may fail on this computer. If it does, turn on splitting below.",
     "nametag_duties_overflow": "These name tags have too many group assignments to fit, so their lines will be squeezed together or overlap: {{names}}.",
     "nametag_duties_vertical_hint": "Vertical name tags have more room.",
-    "nametag_duties_too_wide": "These name tags have a group assignment too long for one line, so it will be cut off at the edge: {{names}}. Shorter room names in the WCA schedule fix this.",
+    "nametag_duties_too_wide": "These name tags have a group assignment too long for one line, so it will wrap onto the next line: {{names}}. Shorter room names in the WCA schedule fix this.",
     "ots_intro": "This competition accepts on-the-spot registrations. People registered on the day are not in the WCIF, so a few things need fixing by hand:",
     "ots_blanks": "Use the blank name tags, first-timer slips and scorecards (one page each) for them.",
     "ots_ids": "Add each of them on the WCA website (and in WCA Live) before entering results: their scorecards have no ID until then.",
