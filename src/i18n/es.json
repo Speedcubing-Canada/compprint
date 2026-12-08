@@ -14,7 +14,7 @@
     "theme_dark": "Cambiar al modo oscuro"
   },
   "login": {
-    "subtitle": "Genere hojas de puntuación y etiquetas de nombre listas para imprimir para su competencia WCA.",
+    "subtitle": "Genere hojas de puntuación y escarapelas listas para imprimir para su competencia WCA.",
     "setup_required": "Configuración requerida:",
     "setup_env_instruction": "Configure {{key}} en su archivo .env.",
     "setup_oauth_instruction": "Cree una aplicación OAuth de WCA en",
@@ -58,7 +58,7 @@
       "a6_desc": "Una hoja de puntuación por página A6, para impresoras A6.",
       "underline_label": "Subrayar el apellido si se repite el nombre",
       "underline_desc": "Cuando dos competidores del mismo grupo tienen el mismo nombre, su apellido se subraya para que se llame por el nombre completo.",
-      "a6_info": "Solo se ven afectados los PDF de hojas de puntuación. Las etiquetas de nombre y los demás documentos se siguen generando en {{format}}."
+      "a6_info": "Solo se ven afectados los PDF de hojas de puntuación. Las escarapelas y los demás documentos se siguen generando en {{format}}."
     },
     "subsequent_rounds": {
       "title": "Rondas siguientes",
@@ -100,17 +100,17 @@
     },
     "wca_live": {
       "system_title": "Resultados en vivo",
-      "system_hint": "Detectado desde la configuración de toma de resultados de la competencia. Define a dónde apuntan los códigos QR de las etiquetas.",
+      "system_hint": "Detectado desde la configuración de toma de resultados de la competencia. Define a dónde apuntan los códigos QR de las escarapelas.",
       "mode_wca_live": "WCA Live",
       "mode_wca_live_desc": "live.worldcubeassociation.org, el sitio separado de WCA Live.",
       "mode_ilr": "Resultados en vivo integrados (ILR)",
       "mode_ilr_desc": "Resultados en vivo en el propio sitio de la WCA. No requiere ID.",
       "title": "ID de WCA Live",
-      "optional_note": "opcional - para códigos QR de etiquetas",
+      "optional_note": "opcional - para códigos QR de escarapelas",
       "fetching": "Obteniendo de WCA Live…",
       "auto_detected": "Detectado automáticamente",
       "not_found": "No encontrado en WCA Live aún - ingrese manualmente si es necesario",
-      "hint": "ID numérico de la competencia en WCA Live. Usado para generar códigos QR de WCA Live en las etiquetas de nombre.",
+      "hint": "ID numérico de la competencia en WCA Live. Usado para generar códigos QR de WCA Live en las escarapelas.",
       "placeholder": "ej. 9667",
       "hide_label": "Ocultar la línea de Live ID en las hojas en blanco",
       "hide_desc": "Las hojas en blanco y las adicionales pierden la etiqueta «Live ID:» vacía. Las hojas con un competidor conservan su ID."
@@ -126,21 +126,21 @@
       "show_comp_name_desc": "Se imprime encima del nombre del competidor, para logos que no lo incluyen."
     },
     "nametag": {
-      "title": "Diseño de etiquetas de nombre",
-      "staff_label": "Acreditaciones para el staff que no compite",
-      "staff_desc": "Los delegados, organizadores y voluntarios que no compiten reciben una acreditación con los códigos QR en ambos lados.",
-      "competitor_id_label": "ID del competidor en las acreditaciones",
+      "title": "Diseño de escarapelas",
+      "staff_label": "Escarapelas para el staff que no compite",
+      "staff_desc": "Los delegados, organizadores y voluntarios que no compiten reciben una escarapela con los códigos QR en ambos lados.",
+      "competitor_id_label": "ID del competidor en las escarapelas",
       "competitor_id_desc": "Imprime el ID de cada competidor, el número usado para ingresar sus resultados, junto a su ID WCA.",
       "staff_csv_title": "Equipos de staff (opcional)",
-      "staff_csv_hint": "Sube un archivo CSV, una línea por persona: ID WCA o nombre completo, y luego un título de acreditación opcional (ej. 2015FOOB01 o Ana Pérez,STREAM). Las personas listadas reciben una acreditación STAFF, o su título.",
+      "staff_csv_hint": "Sube un archivo CSV, una línea por persona: ID WCA o nombre completo, y luego un título de escarapela opcional (ej. 2015FOOB01 o Ana Pérez,STREAM). Las personas listadas reciben una escarapela STAFF, o su título.",
       "staff_csv_count": "{{count}} persona(s) cargada(s)",
       "staff_csv_empty": "No se encontró ninguna persona en {{names}}. Pon una persona por línea.",
       "staff_csv_officials": "Los delegados y organizadores conservan su título habitual, salvo que el archivo especifique otro. Personas afectadas: {{names}}",
       "staff_csv_unmatched": "Las siguientes personas no se encontraron en esta competencia: {{names}}",
       "staff_csv_ambiguous": "Varias personas comparten estos nombres, usa mejor sus ID WCA: {{names}}",
-      "logo_on_nametags": "Logo en etiquetas de nombre",
+      "logo_on_nametags": "Logo en escarapelas",
       "logo_hidden": "Oculto",
-      "logo_hidden_desc": "Logo no mostrado en etiquetas de nombre",
+      "logo_hidden_desc": "Logo no mostrado en escarapelas",
       "logo_with_name": "Logo pequeño + nombre de competencia",
       "logo_with_name_desc": "Logo pequeño junto al nombre de la competencia en la parte superior de cada panel",
       "logo_only": "Logo grande, reemplaza el nombre",
@@ -150,7 +150,7 @@
       "qr_back_only_desc": "Frente = asignaciones de grupos, reverso = códigos QR",
       "qr_both_sides": "Ambos lados",
       "qr_both_sides_desc": "Códigos QR en ambos lados - útil cuando el logo ocupa espacio",
-      "layout": "Orientación de las etiquetas",
+      "layout": "Orientación de las escarapelas",
       "layout_vertical": "Vertical (retrato)",
       "layout_horizontal": "Horizontal (paisaje)"
     },
@@ -197,7 +197,7 @@
     "ots": {
       "title": "Inscripción en el lugar",
       "label": "Añadir hojas en blanco para inscripciones en el lugar",
-      "desc": "Una página de acreditaciones y fichas de primera vez en blanco, para rellenar a mano."
+      "desc": "Una página de escarapelas y fichas de primera vez en blanco, para rellenar a mano."
     },
     "save_failed": "No se pudo guardar la configuración en este navegador. Permita el almacenamiento del sitio e inténtelo de nuevo.",
     "storage_full": "Estas imágenes son demasiado grandes para guardarlas. Use un logo o un ícono de evento más pequeño e inténtelo de nuevo."
@@ -240,7 +240,7 @@
       "checking": "Lista de rondas: se imprime tal cual, una tabla por día. Marca cada ronda a medida que vuelven sus hojas de puntuación.",
       "group_overview": "Resumen de grupos: se imprime tal cual, un bloque por grupo. Colócalo en el escenario para que cada persona encuentre su grupo, su estación y su tarea.",
       "venue_schedule": "Horario para el lugar: se imprime tal cual, la tabla de eventos y luego una página por día. Colócalo en el lugar de la competencia.",
-      "nametags": "Etiquetas de nombre: cuatro personas por página, anverso y reverso lado a lado. Recorta cada par y dóblalo por la mitad antes de meterlo en el portacredenciales.",
+      "nametags": "Escarapelas: cuatro personas por página, anverso y reverso lado a lado. Recorta cada par y dóblalo por la mitad antes de meterlo en el portacredenciales.",
       "first_timers": "Comprobantes de debutantes: los comprobantes van uno tras otro en la página. Recorta entre ellos y guárdalos de forma segura en la mesa de registro. Cuando llegue un debutante, pide que él o su tutor legal lea su comprobante y marque las casillas para confirmar los datos. Si indica que algún dato es incorrecto, pide que escriba el dato correcto. Un delegado revisará los comprobantes y corregirá las cuentas de la WCA antes de enviar los resultados de la competencia."
     }
   },
@@ -256,7 +256,7 @@
     "docs_title": "Tipos de documentos",
     "doc_scorecards": "Hojas de puntuación",
     "doc_schedule": "Seguimiento de horario",
-    "doc_nametags": "Etiquetas con nombre",
+    "doc_nametags": "Escarapelas",
     "doc_round_checklist": "Lista de verificación",
     "doc_group_overview": "Resumen de grupos",
     "doc_venue_schedule": "Horario para el lugar",
@@ -271,7 +271,7 @@
     },
     "everything": {
       "label": "Todo",
-      "desc": "Imprime todas las rondas (y etiquetas, horario, etc.), usando los grupos asignados cuando existan."
+      "desc": "Imprime todas las rondas (y escarapelas, horario, etc.), usando los grupos asignados cuando existan."
     },
     "selected": {
       "label": "Seleccionar rondas",
@@ -279,19 +279,22 @@
     }
   },
   "warnings": {
-    "no_groups": "Todavía no se han asignado grupos para esta competición, por lo que los recuentos de hojas muestran 0. Asigna primero los grupos (en Groupifier o en el sitio web de la WCA) y luego vuelve aquí. Mientras tanto, puedes generar el seguimiento del horario y las acreditaciones.",
+    "no_groups": "Todavía no se han asignado grupos para esta competición, por lo que los recuentos de hojas muestran 0. Asigna primero los grupos (en Groupifier o en el sitio web de la WCA) y luego vuelve aquí. Mientras tanto, puedes generar el seguimiento del horario y las escarapelas.",
     "stage_split_prefilled": "La ronda 2 se rellena con las personas de la ronda 1, que todavía no tienen escenario asignado, así que se queda en un solo PDF. Las demás rondas sí se dividen por escenario.",
     "merge_rounds_large": "Todas las rondas se reúnen en un solo PDF de hojas de puntuación muy grande. Generarlo puede ser lento y fallar en esta computadora. Si pasa, activa la división abajo.",
+    "nametag_duties_overflow": "Estas escarapelas tienen demasiadas asignaciones de grupos para caber, así que sus líneas quedarán apretadas o se superpondrán: {{names}}.",
+    "nametag_duties_vertical_hint": "Las escarapelas verticales tienen más espacio.",
+    "nametag_duties_too_wide": "Estas escarapelas tienen una asignación de grupo demasiado larga para una línea, así que pasará a la línea siguiente: {{names}}. Nombres de sala más cortos en el horario de la WCA lo solucionan.",
     "ots_intro": "Esta competición acepta inscripciones en el lugar. Las personas inscritas el mismo día no están en el WCIF, así que hay algunas cosas que corregir a mano:",
-    "ots_blanks": "Usa para ellas las acreditaciones, fichas de primera vez y hojas en blanco (una página de cada una).",
+    "ots_blanks": "Usa para ellas las escarapelas, fichas de primera vez y hojas en blanco (una página de cada una).",
     "ots_ids": "Añade a cada una en el sitio web de la WCA (y en WCA Live) antes de ingresar resultados: sus hojas no tienen ID hasta entonces.",
-    "ots_groups": "Escribe su grupo en sus hojas y su acreditación. El tamaño de los grupos, las portadas, el resumen de grupos y la lista de verificación no las cuentan.",
+    "ots_groups": "Escribe su grupo en sus hojas y su escarapela. El tamaño de los grupos, las portadas, el resumen de grupos y la lista de verificación no las cuentan.",
     "ots_round2": "Las hojas prellenadas de la ronda 2 solo incluyen a los competidores inscritos: usa las hojas adicionales para quien se haya añadido el mismo día."
   },
   "about": {
     "trigger": "¿Qué es esto?",
     "title": "Acerca de {{app}}",
-    "intro": "{{app}} genera PDF listos para imprimir de una competición WCA: hojas de puntuación, acreditaciones, seguimiento del horario y hojas para debutantes (opcionales). Todo está maquetado para imprimir y recortar.",
+    "intro": "{{app}} genera PDF listos para imprimir de una competición WCA: hojas de puntuación, escarapelas, seguimiento del horario y hojas para debutantes (opcionales). Todo está maquetado para imprimir y recortar.",
     "wcif_title": "¿Qué es el WCIF?",
     "wcif_body": "Los datos de cada competición WCA (eventos, horario y competidores inscritos) están en el sitio web de la WCA en un formato llamado WCIF. Las asignaciones de grupos se añaden antes, normalmente con una herramienta como Groupifier.",
     "workflow_title": "Dónde encaja",

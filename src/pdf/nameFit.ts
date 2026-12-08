@@ -1,5 +1,5 @@
 // Competitor-name sizing for scorecards and name tags. Pure, so the layout tests can import it.
-import { NAMETAG_LOGO_GAP, nametagInnerW, SCORECARD_EVENT_ROW as E, SCORECARD_HEADER as H } from './layoutConstants';
+import { NAMETAG_COMPACT_NAME_FS, NAMETAG_COMPACT_NAME_H, NAMETAG_LOGO_GAP, nametagInnerW, SCORECARD_EVENT_ROW as E, SCORECARD_HEADER as H } from './layoutConstants';
 
 // Advance widths (1/1000 em) of the embedded Scorecard Sans, which shares Helvetica's metrics
 // and also covers the letters Helvetica lacks (Ł, ł, Đ). The test checks each against the OTF.
@@ -168,3 +168,7 @@ export function nametagName(name: string, panelW: number, availH: number, minOne
   const legacy = Math.min(fits, NAMETAG_NAME_MAX_FS, byLength);
   return nameLayout(name, nametagNameW(panelW), availH, { bold: false, maxFs: NAMETAG_NAME_MAX_FS, wrapGainFs: tooLong ? 0 : 2, oneLineFs: legacy });
 }
+
+/** The name on a horizontal card, sized for the two-line box that card keeps for the name. */
+export const compactNametagName = (name: string, panelW: number) =>
+  nametagName(name, panelW, NAMETAG_COMPACT_NAME_H, NAMETAG_COMPACT_NAME_FS);

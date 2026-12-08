@@ -27,7 +27,9 @@ const BANNED: Record<Locale, [RegExp, string][]> = {
     [/hojas? de puntaje/i, 'hoja de puntuación'],
     [/\bscorecards?\b/i, 'hoja de puntuación'],
     [/tarjetas? de verificación/i, 'hoja de portada'],
-    [/\bcredenciales?\b/i, 'etiqueta de nombre'],
+    [/\bcredenciales?\b/i, 'escarapela'],
+    [/etiquetas? (de|con) nombre/i, 'escarapela'],
+    [/acreditaci(ón|ones)/i, 'escarapela'],
     [/\bpruebas?\b/i, 'evento'],
   ],
   pt: [

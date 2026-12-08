@@ -11,6 +11,7 @@ import { estimateTotalPages } from '../lib/pageEstimate';
 import { customEventCardCount } from '../lib/customScorecards';
 import { buildPdfJobs, downloadTarget, hasOversizedPdf } from '../lib/pdfJobs';
 import { MAX_PAGES_PER_SCORECARD_PDF } from '../pdf/layoutConstants';
+import { overfullNametags } from '../pdf/nametagDuties';
 import * as analytics from '../lib/analytics';
 import { readPresetId } from '../presets';
 import type { WorkerRequest, WorkerResponse } from '../pdf/scorecardWorker';
@@ -69,6 +70,12 @@ export default function GeneratePage() {
     () => (effectiveParsed && settings ? estimateTotalPages(effectiveParsed, settings, jobs) : 0),
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [effectiveParsed, jobs, settingsKey],
+  );
+
+  const overfull = useMemo(
+    () => (effectiveParsed && settings ? overfullNametags(effectiveParsed.nametags, settings) : { crowded: [], tooWide: [] }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [effectiveParsed, settingsKey],
   );
 
   // navigate() during render is a no-op.
@@ -190,6 +197,17 @@ export default function GeneratePage() {
                 {effectiveParsed
                   && stageSplitSkipsRound2(settings, hasUnassignedIntermediate(effectiveParsed)) && (
                   <WarningBanner>{t('warnings.stage_split_prefilled')}</WarningBanner>
+                )}
+
+                {overfull.crowded.length > 0 && (
+                  <WarningBanner>
+                    {t('warnings.nametag_duties_overflow', { names: overfull.crowded.join(', ') })}
+                    {settings.nametagLayout === 'horizontal' && ` ${t('warnings.nametag_duties_vertical_hint')}`}
+                  </WarningBanner>
+                )}
+
+                {overfull.tooWide.length > 0 && (
+                  <WarningBanner>{t('warnings.nametag_duties_too_wide', { names: overfull.tooWide.join(', ') })}</WarningBanner>
                 )}
 
                 {hasOversizedPdf(jobs.filter(j => j.kind === 'scorecards' && j.mergedRounds), settings.scorecardsA6) && (

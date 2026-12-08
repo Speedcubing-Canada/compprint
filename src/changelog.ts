@@ -20,7 +20,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: {
       en: ['Name tags can show staff teams from a CSV file, and each competitor\'s ID.'],
       fr: ['Les badges peuvent afficher les équipes de staff depuis un fichier CSV, et l\'ID de chaque compétiteur.'],
-      es: ['Las acreditaciones pueden mostrar los equipos de staff desde un archivo CSV, y el ID de cada competidor.'],
+      es: ['Las escarapelas pueden mostrar los equipos de staff desde un archivo CSV, y el ID de cada competidor.'],
       pt: ['Os crachás podem mostrar as equipes de staff a partir de um arquivo CSV, e o ID de cada competidor.'],
     },
   },
@@ -59,7 +59,7 @@ export const CHANGELOG: ChangelogEntry[] = [
     items: {
       en: ['Non-competing Delegates, organizers and volunteers now get name tags too.'],
       fr: ['Les délégués, organisateurs et bénévoles qui ne participent pas ont maintenant leur badge.'],
-      es: ['Los delegados, organizadores y voluntarios que no compiten ahora también tienen acreditación.'],
+      es: ['Los delegados, organizadores y voluntarios que no compiten ahora también tienen escarapela.'],
       pt: ['Delegados, organizadores e voluntários que não competem agora também ganham crachá.'],
     },
   },
@@ -120,7 +120,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         "Les compétitions avec inscription sur place reçoivent des badges, fiches pour les nouveaux participants et feuilles vierges.",
       ],
       es: [
-        'Las competencias con inscripción en el lugar reciben acreditaciones, fichas de primera vez y hojas en blanco.',
+        'Las competencias con inscripción en el lugar reciben escarapelas, fichas de primera vez y hojas en blanco.',
       ],
       pt: [
         'Competições com inscrição no local recebem crachás, fichas de novato e súmulas em branco.',

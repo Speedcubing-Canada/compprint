@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { act, cleanup, fireEvent, screen, within } from '@testing-library/react';
 
 vi.mock('../auth/wca', async (importOriginal) => ({
@@ -180,6 +181,29 @@ describe('GeneratePage', () => {
     expect(mergeWarning()).toBeTruthy();
     fireEvent.click(splitBox()!);
     expect(mergeWarning()).toBeNull();
+  });
+
+  // BC Championship 2026 has staff with more duties than a horizontal name tag holds.
+  const overflowWarning = () => screen.queryByText(/too many group assignments/);
+  // BC gets its own competition id, so a WCIF cached by an earlier test is not used instead.
+  const useBc = (over: Parameters<typeof testSettings>[0]) => {
+    mockWcif.mockResolvedValue(JSON.parse(readFileSync('tests/fixtures/wcif/BCChampionship2026.json', 'utf8')));
+    writeCompetition('BCChampionship2026', 'BC Championship 2026');
+    writeSettings(testSettings({ competitionId: 'BCChampionship2026', ...over }));
+  };
+
+  it('names the horizontal name tags whose duties cannot fit, and suggests vertical', async () => {
+    useBc({ nametagLayout: 'horizontal' });
+    renderWithProviders(<GeneratePage />, { auth: signedInAuth });
+    await downloadButton();
+    expect(overflowWarning()?.textContent).toMatch(/too many group assignments.*Vertical name tags have more room/);
+  });
+
+  it('shows no overflow warning when every name tag fits', async () => {
+    useBc({ nametagLayout: 'vertical' });
+    renderWithProviders(<GeneratePage />, { auth: signedInAuth });
+    await downloadButton();
+    expect(overflowWarning()).toBeNull();
   });
 
   it('hands the worker the parsed competition when download is clicked', async () => {

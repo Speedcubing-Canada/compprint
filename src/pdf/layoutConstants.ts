@@ -144,7 +144,7 @@ export const NAMETAG_COMPACT_NAME_H = 2 * NAMETAG_COMPACT_NAME_FS * 1.1;
 // Horizontal card styles: NametTagDocument draws with them and the QR budget adds them up.
 export const NAMETAG_COMPACT = {
   padTop: 7, padBottom: 6, gap: 3, compNameFs: 8.5, logoSmall: 14, logoLarge: 20,
-  badgeH: 16, badgeFs: 12, idFs: 9, idClear: 4, labelFs: 7, labelGap: 2, iconMax: 15,
+  badgeH: 16, badgeFs: 12, idFs: 9, idClear: 4, labelFs: 7, labelGap: 2, iconMax: 15, iconsBottom: 1,
   qrPitch: 91, // QR centres 45.5pt either side of the card's, as in the original
 } as const;
 
@@ -152,11 +152,26 @@ export const NAMETAG_COMPACT = {
 // badge, the WCA ID line and the label. Lines are 1.1em.
 export function nametagCompactQrSize(logoMode: NametTagLogoMode) {
   const c = NAMETAG_COMPACT;
+  return Math.floor(compactBelowBadge(logoMode) - (c.idFs * 1.1 + 2 * c.idClear) - (c.labelGap + c.labelFs * 1.1));
+}
+
+// What the horizontal card has left under the header, a two-line name and the badge.
+function compactBelowBadge(logoMode: NametTagLogoMode) {
+  const c = NAMETAG_COMPACT;
   const header = logoMode === 'hidden' ? c.compNameFs * 1.1 : logoMode === 'with-name' ? c.logoSmall : c.logoLarge;
   const inner = NAMETAG_H.panelH - 2 * NAMETAG_PANEL_BORDER - c.padTop - c.padBottom;
-  return Math.floor(inner - (header + c.gap) - (NAMETAG_COMPACT_NAME_H + c.gap) - c.badgeH
-    - (c.idFs * 1.1 + 2 * c.idClear) - (c.labelGap + c.labelFs * 1.1));
+  return inner - (header + c.gap) - (NAMETAG_COMPACT_NAME_H + c.gap) - c.badgeH;
 }
+
+// Height left for the duty rows on a horizontal card's front, under its icon row. `nameH` is the
+// name as laid out: a one-line name leaves the second line's budget to the duties.
+export const nametagCompactDutyH = (logoMode: NametTagLogoMode, nameH: number, iconSz: number) =>
+  compactBelowBadge(logoMode) + NAMETAG_COMPACT_NAME_H - nameH - (NAMETAG_COMPACT.gap + iconSz + NAMETAG_COMPACT.iconsBottom);
+
+// Vertical cards use the same panel padding as horizontal ones, so nametagDutyH subtracts the
+// NAMETAG_COMPACT padding too.
+export const nametagDutyH = (panelH: number, logoMode: NametTagLogoMode) =>
+  panelH - 2 * NAMETAG_PANEL_BORDER - NAMETAG_COMPACT.padTop - NAMETAG_COMPACT.padBottom - nametagTopSectionH(logoMode);
 
 // Vertical top-section height. 'logo-only' adds ~19pt of header (28pt logo vs 8.5pt text).
 export function nametagTopSectionH(logoMode: NametTagLogoMode) {
