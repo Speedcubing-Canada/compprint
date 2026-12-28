@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { fileURLToPath } from 'node:url';
+import { readFileSync } from 'node:fs';
 import * as fontkit from 'fontkit';
 import {
   badgeFs, compNameFs, compNameW, scorecardEventFs, textWidth, nameBox, nameLayout, nametagName, nametagNameW, splitAtSurname,
@@ -26,7 +26,7 @@ describe('Name widths and fonts', () => {
   });
 
   const font = (style: string) =>
-    fontkit.openSync(fileURLToPath(new URL(`./fonts/scorecard-sans-${style}.otf`, import.meta.url))) as fontkit.Font;
+    fontkit.create(readFileSync(new URL(`./fonts/scorecard-sans-${style}.otf`, import.meta.url))) as fontkit.Font;
 
   it.each(['regular', 'bold'])('every measured %s width matches the embedded Helvetica clone', (style) => {
     const f = font(style);
