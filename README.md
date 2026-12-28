@@ -113,7 +113,7 @@ Headings are bilingual when a secondary language is set; activity names use the 
 times use the venue's timezone (12h in English, 24h otherwise). A round running on several stages
 at once is one row listing its rooms, and a time limit split across rounds names the rounds it is
 shared with. Rows have fixed heights, so the page count shown before generating is exact.
-Unchecked by default; the Québec preset turns it on.
+Unchecked by default; the Alberta and Québec presets turn it on.
 
 ### Cover card timing line
 
@@ -128,7 +128,7 @@ the documents; a click is kept. A preset may seed it. Hidden when cover cards ar
 "Underline surnames when first names repeat" (Settings, under the paper format,
 `underlineSharedFirstNames`) underlines the surname on a scorecard when someone else in the same
 group (stations fold into their group) shares the first given name, compared without case or
-accents. Off by default; the Ontario, Québec and British Columbia presets turn it on. Only when it is
+accents. Off by default; the Canadian presets turn it on. Only when it is
 on, the parser sets `underlinedSurname` on the cards, since a group can span render slices; off,
 no card carries it and the PDF is byte-identical. `src/lib/splitName.ts` finds the surname: in Spanish- and Portuguese-speaking
 countries a common compound given name (Ana Clara, João Pedro, Juan Pablo, ...) takes the first 2

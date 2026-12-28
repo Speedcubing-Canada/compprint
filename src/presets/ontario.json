@@ -10,6 +10,7 @@
     "hideWcaLiveId": true,
     "nametagLogoMode": "hidden",
     "nametagLayout": "horizontal",
+    "coverTiming": false,
     "underlineSharedFirstNames": true
   }
 }

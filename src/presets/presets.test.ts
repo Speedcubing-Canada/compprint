@@ -177,9 +177,15 @@ describe('shipped presets', () => {
 
   it('matches the regional presets described in the feedback', () => {
     const byId = Object.fromEntries(PRESETS.map(p => [p.id, p]));
+    expect(byId.alberta.documents).toEqual({
+      nametags: false, roundChecklist: true, firstTimerSlips: true, groupOverview: true, venueSchedule: true,
+    });
+    expect(byId.alberta.settings).toEqual({
+      language: 'en', useDefaultLogo: true, underlineSharedFirstNames: true,
+    });
     expect(byId.ontario.documents.firstTimerSlips).toBe(true);
     expect(byId.ontario.settings).toMatchObject({
-      hideWcaLiveId: true, nametagLogoMode: 'hidden', nametagLayout: 'horizontal',
+      hideWcaLiveId: true, nametagLogoMode: 'hidden', nametagLayout: 'horizontal', coverTiming: false,
     });
     expect(byId.quebec.settings).toMatchObject({ language: 'fr', secondaryLanguage: 'en' });
     expect(byId.quebec.documents).toEqual({ groupOverview: true, venueSchedule: true });
@@ -204,6 +210,6 @@ describe('shipped presets', () => {
   // A click or a Canadian preset only; Brasília stays off.
   it('underlines shared first names in the Canadian presets only', () => {
     const on = PRESETS.filter(p => p.settings.underlineSharedFirstNames === true).map(p => p.id).sort();
-    expect(on).toEqual(['british-columbia', 'ontario', 'quebec']);
+    expect(on).toEqual(['alberta', 'british-columbia', 'ontario', 'quebec']);
   });
 });
