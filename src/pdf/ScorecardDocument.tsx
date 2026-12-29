@@ -86,6 +86,7 @@ const styles = StyleSheet.create({
   cellBase:       { borderRight: BORDER_THIN, borderBottom: BORDER_THIN, justifyContent: 'center', alignItems: 'center' },
   headerText:     { fontSize: 5.5, textAlign: 'center', paddingVertical: 2, paddingHorizontal: 0 },
   attemptNumText: { fontSize: 12, textAlign: 'center', fontFamily: FONT_BOLD },
+  mbfText:        { fontSize: 12, textAlign: 'center', color: '#333' },
 
   cutoffLine:     { fontSize: 7, textAlign: 'center', marginVertical: 2, color: '#333' },
   provisionalLine:{ fontSize: 7, textAlign: 'center', marginTop: 2, color: '#333' },
@@ -119,12 +120,12 @@ function AttemptRow({ num, rowH, isMBF, doubleCheck }: { num: number | ''; rowH:
       <View style={[styles.cellBase, { width: cols.attempt }]}>
         {num !== '' && <Text style={styles.attemptNumText}>{num}</Text>}
       </View>
-      <View style={[styles.cellBase, { width: cols.result }]}>
-        {isMBF && (
-          <Text style={{ fontSize: 6.5, textAlign: 'center', color: '#333' }}>
-            {'_____ out of _____\nTime\n_______________'}
-          </Text>
-        )}
+      <View style={[styles.cellBase, { width: cols.result }, isMBF ? { justifyContent: 'space-evenly' } : {}]}>
+        {/* Keep four underscores on each side of "out of": with five, that line wraps on cards that
+            have the double-check column, because their result column is narrower. */}
+        {isMBF && ['____ out of ____', 'Time', '_____________'].map((line) => (
+          <Text key={line} style={styles.mbfText}>{line}</Text>
+        ))}
       </View>
       <View style={[styles.cellBase, { width: cols.judge }]} />
       <View style={[styles.cellBase, { width: cols.competitor }]} />
