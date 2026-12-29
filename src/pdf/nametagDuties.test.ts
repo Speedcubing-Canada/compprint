@@ -60,11 +60,13 @@ describe('nametagTableFit', () => {
     expect(fit.spareW).toBeGreaterThanOrEqual(0);
   });
 
-  it('is too wide when one stage name outgrows the card, and keeps its columns inside it', () => {
+  it('is too wide when one stage name outgrows the card, and shrinks rather than wrap', () => {
     const hall = 'Gymnase principal du centre sportif municipal, salle omnisports du deuxième étage avec vestiaires et gradins, entrée par le stationnement nord 1';
     const fit = nametagTableFit(tag({ dutyEvents: ['3x3x3'], compete: [`3x3x3: ${hall}`], judge: [`3x3x3: ${hall}`] }), table);
     expect(fit).toMatchObject({ tooWide: true, fits: false });
-    expect(fit.eventW + fit.cols.reduce((sum, c) => sum + c.w, 0)).toBeCloseTo(fit.blockW);
+    expect(fit.fs).toBeLessThan(DUTY_MIN_FS);
+    expect(fit.spare).toBeGreaterThanOrEqual(0);
+    expect(fit.spareW).toBeGreaterThanOrEqual(0);
   });
 });
 

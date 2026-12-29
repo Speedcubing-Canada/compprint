@@ -207,7 +207,7 @@ export default function GeneratePage() {
                 )}
 
                 {overfull.tooWide.length > 0 && (
-                  <WarningBanner>{t('warnings.nametag_duties_too_wide', { names: overfull.tooWide.join(', ') })}</WarningBanner>
+                  <WarningBanner>{t(settings.nametagDutyLayout === 'by-event' ? 'warnings.nametag_duties_table_too_wide' : 'warnings.nametag_duties_too_wide', { names: overfull.tooWide.join(', ') })}</WarningBanner>
                 )}
 
                 {hasOversizedPdf(jobs.filter(j => j.kind === 'scorecards' && j.mergedRounds), settings.scorecardsA6) && (

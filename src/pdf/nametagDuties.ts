@@ -123,8 +123,8 @@ export function nametagDutyFit(entry: NametTagEntry, panel: NametagPanel) {
 export const TABLE_TOP = 3;
 export const TABLE_ROW_PAD = 1.6;
 export const TABLE_BLOCK_GAP = 9;
-// The most spare width given to each column, the event names included. Without a cap, a table with one or two narrow columns
-// would spread them so far apart that a row is hard to read across.
+// The most spare width given to each column, the event names included. Without a cap, a table with
+// one or two narrow columns would spread them so far apart that a row is hard to read across.
 const TABLE_MAX_SPREAD = 14;
 export const tableHeadFs = (fs: number) => Math.min(fs, Math.max(5, fs * 0.8));
 
@@ -164,8 +164,6 @@ function tableAt(rows: DutyTableRow[], panel: NametagPanel, availH: number, fs: 
   // `natural` counts a gap after every column, but the last column needs none.
   const spareW = blockW - (natural - gap);
   const spread = Math.min(Math.max(0, blockW - natural) / (cols.length + 1), TABLE_MAX_SPREAD);
-  // Columns wider than the block together shrink to fit it, so text wraps instead of leaving the card.
-  const w = (colW: number) => (spareW < 0 ? colW * blockW / natural : colW + spread);
 
   const rowH = (r: DutyTableRow) =>
     Math.max(1, ...cols.map(c => cellLines(r.cells[c.kind], stack).length)) * fs * DUTY_LINE_HEIGHT + TABLE_ROW_PAD;
@@ -180,30 +178,28 @@ function tableAt(rows: DutyTableRow[], panel: NametagPanel, availH: number, fs: 
     }
   const height = headFs * DUTY_LINE_HEIGHT + TABLE_ROW_PAD + Math.max(...blocks.map(rowsH));
   const spare = availH - TABLE_TOP - height;
-  return { fs, blocks, blockW, stack, spare, spareW, eventW: w(eventW), cols: cols.map(c => ({ ...c, w: w(c.w) })) };
+  return { fs, blocks, blockW, stack, spare, spareW, eventW: eventW + spread, cols: cols.map(c => ({ ...c, w: c.w + spread })) };
 }
 
 /**
  * The by-event table as it prints, at the largest quarter point up to NAMETAG_DUTY_LABEL.fs that
  * fits the front panel. At equal size, one block wins over two, and unstacked cells over stacked.
  * `fits` is false when the table does not fit at DUTY_MIN_FS. The table then prints smaller than
- * DUTY_MIN_FS, because the panel would cut off its last events otherwise. The exception is `tooWide`:
- * the columns are wider than the whole card at DUTY_MIN_FS, usually from a long stage name. That
- * table prints at DUTY_MIN_FS and its cells wrap.
+ * DUTY_MIN_FS, because the panel would cut off its last events otherwise. `tooWide` says why it does
+ * not fit: the columns are wider than the whole card at DUTY_MIN_FS, usually from a long stage name.
  */
 export function nametagTableFit(entry: NametTagEntry, panel: NametagPanel) {
   const rows = dutyTableRows(entry);
   const availH = dutyAvailH(entry, panel);
   const at = (fs: number, blockCount: number, stack: boolean) => tableAt(rows, panel, availH, fs, blockCount, stack);
-  const single = at(DUTY_MIN_FS, 1, true);
-  const tooWide = single.spareW < 0;
-  for (let fs: number = NAMETAG_DUTY_LABEL.fs; fs >= (tooWide ? DUTY_MIN_FS : 1); fs -= 0.25)
+  const tooWide = at(DUTY_MIN_FS, 1, true).spareW < 0;
+  for (let fs: number = NAMETAG_DUTY_LABEL.fs; fs > 1; fs -= 0.25)
     for (const blockCount of [1, 2])
       for (const stack of [false, true]) {
         const table = at(fs, blockCount, stack);
-        if (table.spare >= 0 && table.spareW >= 0) return { ...table, availH, tooWide: false, fits: fs >= DUTY_MIN_FS };
+        if (table.spare >= 0 && table.spareW >= 0) return { ...table, availH, tooWide, fits: fs >= DUTY_MIN_FS };
       }
-  return { ...single, availH, tooWide, fits: false };
+  return { ...at(1, 1, true), availH, tooWide, fits: false };
 }
 
 /**

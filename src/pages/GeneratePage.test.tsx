@@ -220,6 +220,18 @@ describe('GeneratePage', () => {
     expect(screen.getByText(/too many group assignments for the table/).textContent).toContain(onlyByEvent);
   });
 
+  it('says a table with long room names prints small, not that it wraps', async () => {
+    const wcif = readFileSync('tests/fixtures/wcif/BCChampionship2026.json', 'utf8')
+      .replace(/"name": ?"(Red|Blue)"/g, '"name":"$1 gymnasium building"');
+    mockWcif.mockResolvedValue(JSON.parse(wcif));
+    writeCompetition('BCLongRooms2026', 'BC Long Rooms 2026');
+    writeSettings(testSettings({ competitionId: 'BCLongRooms2026', nametagLayout: 'vertical', nametagDutyLayout: 'by-event' }));
+    renderWithProviders(<GeneratePage />, { auth: signedInAuth });
+    await downloadButton();
+    expect(screen.getByText(/too long for the table, so its text will be very small.*Shorter room names/)).toBeTruthy();
+    expect(screen.queryByText(/wrap onto the next line/)).toBeNull();
+  });
+
   it('hands the worker the parsed competition when download is clicked', async () => {
     renderWithProviders(<GeneratePage />, { auth: signedInAuth });
 

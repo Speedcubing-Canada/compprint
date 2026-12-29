@@ -136,9 +136,11 @@ function DutyTable({ entry, panel }: { entry: NametTagEntry; panel: NametagPanel
             <View key={event} style={s.tableRow}>
               <Text style={[text, { width: eventW }]}>{event}</Text>
               {cols.map(c => (
-                <Text key={c.kind} style={[text, { width: c.w, fontFamily: FONT_BOLD }]}>
-                  {cellLines(cells[c.kind], stack).join('\n')}
-                </Text>
+                // One Text per line: react-pdf counts a "\n" as part of the line's width, so a line that
+                // just fits its column would wrap.
+                <View key={c.kind} style={{ width: c.w }}>
+                  {cellLines(cells[c.kind], stack).map((line, j) => <Text key={j} style={[text, { fontFamily: FONT_BOLD }]}>{line}</Text>)}
+                </View>
               ))}
             </View>
           ))}
@@ -250,14 +252,13 @@ function PanelFrame({ pos, panel, children }: {
   );
 }
 
-function FrontPanel({ entry, panel, pos, compName, qr, qrSize, nametTagStrings }: {
+function FrontPanel({ entry, panel, pos, compName, qr, qrSize }: {
   entry: NametTagEntry; panel: NametagPanel;
   pos: { left: number; top: number }; compName: string;
   qr: QrConfig; qrSize: number;
-  nametTagStrings: NametTagStrings;
 }) {
   if (!frontShowsDuties(entry, panel)) {
-    return <QrPanel entry={entry} panel={panel} pos={pos} compName={compName} titleText={entry.titleFront} qr={qr} qrSize={qrSize} strings={nametTagStrings} />;
+    return <QrPanel entry={entry} panel={panel} pos={pos} compName={compName} titleText={entry.titleFront} qr={qr} qrSize={qrSize} strings={panel.labels} />;
   }
 
   return (
@@ -283,7 +284,7 @@ function QrPanel({ entry, panel, pos, compName, titleText, qr, qrSize, strings }
 }
 
 // Thickness of the line above each table row. The row's bottom padding shrinks by as much, because
-// nametagTableFit budgets TABLE_ROW_PAD for the padding and the line together.
+// tableAt in nametagDuties.ts budgets TABLE_ROW_PAD for the padding and the line together.
 const TABLE_RULE = 0.4;
 
 const s = StyleSheet.create({
@@ -344,7 +345,6 @@ export function NametTagDocument({ nametags, settings }: Props) {
     wcaLivePersonIds: settings.wcaLivePersonIds,
   };
 
-  const nametTagStrings = getNametTagStrings(settings.language);
   // The back is printed in the secondary language, like its title.
   const backStrings = getNametTagStrings(settings.secondaryLanguage ?? settings.language);
 
@@ -367,7 +367,6 @@ export function NametTagDocument({ nametags, settings }: Props) {
                 key={`f${ei}`} entry={entry} panel={panel} pos={frontPos}
                 compName={competitionName}
                 qr={qr} qrSize={qrSize}
-                nametTagStrings={nametTagStrings}
               />,
               <QrPanel
                 key={`b${ei}`} entry={entry} panel={panel} pos={backPos}

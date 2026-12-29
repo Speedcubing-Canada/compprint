@@ -24,13 +24,15 @@ const LONGEST: Record<LocaleCode, Record<string, string>> = {
   es: { Red: 'Amarillo', Blue: 'Naranja', Orange: 'Morado' },
   pt: { Red: 'Vermelho', Blue: 'Amarelo', Orange: 'Laranja' },
 };
+// Stage names long enough that many tables are wider than the card at DUTY_MIN_FS.
+const ROOMS = { Red: 'Main gymnasium', Blue: 'Upper gymnasium', Orange: 'Cafeteria' };
 const LAYOUTS: [NametTagLayout, PaperFormat][] = [['vertical', 'LETTER'], ['vertical', 'A4'], ['horizontal', 'LETTER']];
 const LOGOS: NametTagLogoMode[] = ['hidden', 'with-name', 'logo-only'];
 
-function frontTags(lc: LocaleCode, nametagLayout: NametTagLayout, paperFormat: PaperFormat, nametagLogoMode: NametTagLogoMode, nametagDutyLayout: NametTagDutyLayout) {
+function frontTags(lc: LocaleCode, nametagLayout: NametTagLayout, paperFormat: PaperFormat, nametagLogoMode: NametTagLogoMode, nametagDutyLayout: NametTagDutyLayout, stages: Record<string, string> = LONGEST[lc]) {
   const settings = testSettings({ competitionId: BC.id, language: lc, nametagLayout, paperFormat, nametagLogoMode, nametagDutyLayout });
   const panel = nametagPanel(settings);
-  const recolour = (duties: string[]) => duties.map(d => d.replace(/\b(Red|Blue|Orange)\b/g, c => LONGEST[lc][c]));
+  const recolour = (duties: string[]) => duties.map(d => d.replace(/\b(Red|Blue|Orange)\b/g, c => stages[c]));
   const tags = parseWCIF(BC, settings).nametags.filter(t => frontShowsDuties(t, panel)).map((t): NametTagEntry => ({
     ...t, compete: recolour(t.compete), scramble: recolour(t.scramble), judge: recolour(t.judge), run: recolour(t.run),
   }));
@@ -45,13 +47,14 @@ function tightestTags(...args: [LocaleCode, NametTagLayout, PaperFormat, NametTa
   return { settings, tightest, overfull: tags.length - fitting.length };
 }
 
-function tightestTables(...args: [LocaleCode, NametTagLayout, PaperFormat, NametTagLogoMode]) {
-  const { settings, panel, tags } = frontTags(...args, 'by-event');
-  const fitting = tags.map(tag => ({ tag, fit: nametagTableFit(tag, panel) })).filter(({ fit }) => !fit.tooWide);
-  // The two tables with the least height to spare and the two with the least width. Tables too crowded
-  // for DUTY_MIN_FS are included: they print smaller, but must still print every event.
-  const by = (key: 'spare' | 'spareW') => [...fitting].sort((a, b) => a.fit[key] - b.fit[key]).slice(0, 2);
-  return { settings, tightest: [...new Set([...by('spare'), ...by('spareW')])] };
+function tightestTables(lc: LocaleCode, layout: NametTagLayout, paper: PaperFormat, logo: NametTagLogoMode, stages?: Record<string, string>) {
+  const { settings, panel, tags } = frontTags(lc, layout, paper, logo, 'by-event', stages);
+  const tables = tags.map(tag => ({ tag, fit: nametagTableFit(tag, panel) }));
+  // The two tables with the least height to spare, the two with the least width, and the two with the
+  // least width among those that stack their cells. Tables that do not fit at DUTY_MIN_FS are included:
+  // they print smaller, but must still print every event.
+  const by = (key: 'spare' | 'spareW', from = tables) => [...from].sort((a, b) => a.fit[key] - b.fit[key]).slice(0, 2);
+  return { settings, tightest: [...new Set([...by('spare'), ...by('spareW'), ...by('spareW', tables.filter(t => t.fit.stack))])] };
 }
 
 // The first card's front panel on the page: its left and top edges, and where its content must end.
@@ -122,10 +125,13 @@ describe.skipIf(!hasPdftotext && !process.env.CI)('nametag duties stay inside th
     },
   );
 
-  it.each((['en', 'fr', 'es', 'pt'] as const).flatMap(lc =>
-    LAYOUTS.flatMap(([layout, paper]) => LOGOS.map(logo => [lc, layout, paper, logo] as const))))(
-    'by event: %s, %s %s, %s', async (lc, nametagLayout, paperFormat, logo) => {
-      const { settings, tightest } = tightestTables(lc, nametagLayout, paperFormat, logo);
+  it.each([
+    ...(['en', 'fr', 'es', 'pt'] as const).flatMap(lc =>
+      LAYOUTS.flatMap(([layout, paper]) => LOGOS.map(logo => [lc, layout, paper, logo, 'colours'] as const))),
+    ...LAYOUTS.map(([layout, paper]) => ['en', layout, paper, 'with-name', 'long room names'] as const),
+  ])(
+    'by event: %s, %s %s, %s, %s', async (lc, nametagLayout, paperFormat, logo, stages) => {
+      const { settings, tightest } = tightestTables(lc, nametagLayout, paperFormat, logo, stages === 'colours' ? undefined : ROOMS);
       const { left, top, panelW, right, bottom } = frontBox(settings);
       expect(tightest.length).toBeGreaterThan(0);
 
