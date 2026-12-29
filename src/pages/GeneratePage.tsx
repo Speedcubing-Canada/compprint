@@ -201,7 +201,7 @@ export default function GeneratePage() {
 
                 {overfull.crowded.length > 0 && (
                   <WarningBanner>
-                    {t('warnings.nametag_duties_overflow', { names: overfull.crowded.join(', ') })}
+                    {t(settings.nametagDutyLayout === 'by-event' ? 'warnings.nametag_duties_table_overflow' : 'warnings.nametag_duties_overflow', { names: overfull.crowded.join(', ') })}
                     {settings.nametagLayout === 'horizontal' && ` ${t('warnings.nametag_duties_vertical_hint')}`}
                   </WarningBanner>
                 )}

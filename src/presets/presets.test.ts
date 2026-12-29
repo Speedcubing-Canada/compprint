@@ -73,7 +73,7 @@ describe('parsePresetSettings', () => {
     const all = {
       language: 'fr', secondaryLanguage: 'en', paperFormat: 'A4', secondRoundMode: 'blanks',
       useDefaultLogo: false, hideWcaLiveId: true, nametagLogoMode: 'hidden',
-      nametagQrMode: 'both-sides', nametagLayout: 'horizontal',
+      nametagQrMode: 'both-sides', nametagDutyLayout: 'by-event', nametagLayout: 'horizontal',
       scorecardCheckMode: 'none', scrambleDoubleCheckRegionTop: 15, logo: 'abracm.png',
       mergeScorecardRounds: true, coverTiming: false, underlineSharedFirstNames: true,
     };
@@ -190,8 +190,9 @@ describe('shipped presets', () => {
     expect(byId.quebec.settings).toMatchObject({ language: 'fr', secondaryLanguage: 'en' });
     expect(byId.quebec.documents).toEqual({ groupOverview: true, venueSchedule: true });
     expect(byId['british-columbia'].documents).toEqual({
-      scheduleTracker: false, nametags: false, roundChecklist: true, groupOverview: true,
+      scheduleTracker: false, roundChecklist: true, groupOverview: true,
     });
+    expect(byId['british-columbia'].settings.nametagDutyLayout).toBe('by-event');
     expect(byId.brasilia.documents).toEqual({
       scheduleTracker: false, nametags: false, firstTimerSlips: true,
     });

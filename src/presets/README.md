@@ -52,6 +52,7 @@ Note: mid-competition, `scheduleTracker` and `nametags` default to `false` inste
 | `hideWcaLiveId` | boolean | `false` - when on, only blank/extra cards lose the line; named cards keep their ID |
 | `nametagLogoMode` | `"hidden"` `"with-name"` `"logo-only"` | `"with-name"` |
 | `nametagQrMode` | `"back-only"` `"both-sides"` | `"back-only"` |
+| `nametagDutyLayout` | `"by-role"` `"by-event"` (a table with one row per event) | `"by-role"` |
 | `nametagLayout` | `"vertical"` `"horizontal"` | `"vertical"` |
 | `scorecardCheckMode` | `"per-group-card"` `"per-round-card"` `"none"` | `"per-group-card"` |
 | `scrambleDoubleCheckRegionTop` | positive integer (top N in the country, regulation 11i) | off |

@@ -10,6 +10,9 @@ export type SecondRoundMode = 'prefilled' | 'blanks';
 
 export type NametTagQrMode = 'back-only' | 'both-sides';
 
+// 'by-role': one row per role listing its events. 'by-event': a table with one row per event.
+export type NametTagDutyLayout = 'by-role' | 'by-event';
+
 export type NametTagLogoMode = 'hidden' | 'with-name' | 'logo-only';
 
 export type NametTagLayout = 'vertical' | 'horizontal';
@@ -83,6 +86,7 @@ export interface CompetitionSettings {
   hideWcaLiveId: boolean;
   nametagLogoMode: NametTagLogoMode;
   nametagQrMode: NametTagQrMode;
+  nametagDutyLayout: NametTagDutyLayout;
   nametagLayout: NametTagLayout;
   customEvents: CustomEvent[];
   scorecardCheckMode: ScorecardCheckMode;

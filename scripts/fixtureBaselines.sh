@@ -10,6 +10,8 @@ FIXTURES=(
   "long_nametags       nametag-long-names-test.pdf              long_nametags.pdf"
   "long_nametags_h     nametag-long-names-horizontal-test.pdf   long_nametags_h.pdf"
   "staff_nametags      nametag-staff-test.pdf                   staff_nametags.pdf"
+  "nametag_table       nametag-table-vertical-test.pdf          nametag_table.pdf"
+  "nametag_table_h     nametag-table-horizontal-test.pdf        nametag_table_h.pdf"
   "covers              cover-layout-test.pdf                    covers.pdf"
   "schedule            schedule-layout-test.pdf                 schedule.pdf"
   "checklist           checklist-layout-test.pdf                checklist.pdf"

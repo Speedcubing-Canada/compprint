@@ -16,6 +16,15 @@ export interface ChangelogEntry {
 /** Newest first. See "Contributing" in the README before adding an entry. */
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    id: '2026-12-29',
+    items: {
+      en: ['Name tags list events in schedule order, and can show assignments as a table with one row per event.'],
+      fr: ['Les badges listent les épreuves dans l\'ordre de l\'horaire, et peuvent afficher les attributions dans un tableau avec une ligne par épreuve.'],
+      es: ['Las escarapelas muestran los eventos en el orden del horario, y pueden mostrar las asignaciones en una tabla con una fila por evento.'],
+      pt: ['Os crachás listam os eventos na ordem do cronograma, e podem mostrar as atribuições em uma tabela com uma linha por evento.'],
+    },
+  },
+  {
     id: '2026-11-07',
     items: {
       en: ['Name tags can show staff teams from a CSV file, and each competitor\'s ID.'],

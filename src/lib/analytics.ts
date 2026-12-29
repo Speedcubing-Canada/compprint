@@ -120,6 +120,7 @@ export function buildGenerateEvent(args: {
       nametagLayout: settings.nametagLayout,
       nametagLogoMode: settings.nametagLogoMode,
       nametagQrMode: settings.nametagQrMode,
+      nametagDutyLayout: settings.nametagDutyLayout,
       logo: logoChoice(settings),
       liveResultsMode: settings.liveResultsMode,
       hideWcaLiveId: settings.hideWcaLiveId,

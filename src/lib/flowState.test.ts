@@ -189,7 +189,7 @@ describe('settings blob', () => {
     wcaLivePersonIds: { 1: '42' },
     hideWcaLiveId: false,
     nametagLogoMode: 'with-name',
-    nametagQrMode: 'back-only',
+    nametagQrMode: 'back-only', nametagDutyLayout: 'by-role',
     nametagLayout: 'vertical',
     customEvents: [],
     scorecardCheckMode: 'per-group-card',

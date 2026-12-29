@@ -23,6 +23,7 @@ import { markAllSeen } from '../changelog';
 import { writeCompetition, writeSettings } from '../lib/flowState';
 import { buildPdfJobs, hasOversizedPdf } from '../lib/pdfJobs';
 import { parseWCIF } from '../lib/wcif-parser';
+import { overfullNametags } from '../pdf/nametagDuties';
 import { sampleWcif, testSettings } from '../test/fixtures';
 import { renderWithProviders, signedInAuth, useEnglish } from '../test/render';
 import GeneratePage from './GeneratePage';
@@ -204,6 +205,19 @@ describe('GeneratePage', () => {
     renderWithProviders(<GeneratePage />, { auth: signedInAuth });
     await downloadButton();
     expect(overflowWarning()).toBeNull();
+  });
+
+  it('measures the table when assignments print by event', async () => {
+    useBc({ nametagLayout: 'horizontal', nametagDutyLayout: 'by-event' });
+    renderWithProviders(<GeneratePage />, { auth: signedInAuth });
+    await downloadButton();
+    const settings = testSettings({ competitionId: 'BCChampionship2026', nametagLayout: 'horizontal' });
+    const bc = JSON.parse(readFileSync('tests/fixtures/wcif/BCChampionship2026.json', 'utf8'));
+    const { nametags } = parseWCIF(bc, settings);
+    const byRole = overfullNametags(nametags, settings).crowded;
+    const byEvent = overfullNametags(nametags, { ...settings, nametagDutyLayout: 'by-event' }).crowded;
+    const onlyByEvent = byEvent.find(name => !byRole.includes(name))!;
+    expect(screen.getByText(/too many group assignments for the table/).textContent).toContain(onlyByEvent);
   });
 
   it('hands the worker the parsed competition when download is clicked', async () => {

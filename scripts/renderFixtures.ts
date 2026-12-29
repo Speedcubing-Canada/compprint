@@ -34,6 +34,7 @@ import { testSettings } from '../src/test/fixtures';
 import { corpusWcif } from '../src/test/corpus';
 import { buildPdfJobs } from '../src/lib/pdfJobs';
 import { jobElement } from '../src/pdf/jobElement';
+import { overfullNametags } from '../src/pdf/nametagDuties';
 import { scorecardsPerPage } from '../src/pdf/layoutConstants';
 
 // A first-timer slip drops its parental-consent line once the competitor turns 18, so with
@@ -61,7 +62,7 @@ function settings(over: Partial<CompetitionSettings> = {}): CompetitionSettings 
     liveResultsMode: 'wca-live',
     hideWcaLiveId: false,
     nametagLogoMode: 'with-name',
-    nametagQrMode: 'back-only',
+    nametagQrMode: 'back-only', nametagDutyLayout: 'by-role',
     nametagLayout: 'vertical',
     scorecardCheckMode: 'per-group-card',
     coverTiming: true,
@@ -122,6 +123,7 @@ function loadNametagFixture(): {
     scramble: (c.scramble ?? []).sort(),
     judge: (c.judge ?? []).sort(),
     run: (c.run ?? []).sort(),
+    dutyEvents: [],
   }));
 
   // Production fills this from the WCA Live GraphQL API. Without it QrSection falls back to
@@ -404,6 +406,26 @@ async function main() {
       settings: ntSettings,
     }),
   );
+
+  // The by-event table on vertical and horizontal cards, with the same four people: a few duties; four
+  // role columns; a table in two blocks on the horizontal card; and a table so crowded that its text
+  // prints below the normal minimum size on the horizontal card.
+  const bc = corpusWcif('BCChampionship2026');
+  for (const nametagLayout of ['vertical', 'horizontal'] as const) {
+    const s = settings({ competitionId: bc.id, competitionName: bc.name, nametagLayout, nametagDutyLayout: 'by-event' });
+    const tags = parseWCIF(bc, s).nametags;
+    const crowded = overfullNametags(tags, { ...s, nametagLayout: 'horizontal' }).crowded;
+    const pick = (test: (t: NametTagEntry) => boolean) => tags.find((t) => !t.nonCompeting && test(t))!;
+    await write(`nametag-table-${nametagLayout}-test.pdf`, e(NametTagDocument, {
+      nametags: [
+        pick((t) => t.dutyEvents.length === 4 && t.judge.length > 0 && t.run.length === 0),
+        pick((t) => t.dutyEvents.length < 8 && [t.scramble, t.judge, t.run].every((d) => d.length > 0)),
+        pick((t) => t.dutyEvents.length === 8 && !crowded.includes(t.name)),
+        pick((t) => crowded.includes(t.name)),
+      ],
+      settings: s,
+    }));
+  }
 
   await write(
     'cover-layout-test.pdf',

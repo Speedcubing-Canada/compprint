@@ -18,7 +18,7 @@ const BASE: CompetitionSettings = {
   language: 'en', secondaryLanguage: null, paperFormat: 'A4', secondRoundMode: 'blanks',
   logoDataUrl: null, useDefaultLogo: false, scorecardCompNameWithLogo: false, liveResultsMode: 'wca-live',
   wcaLiveId: null, wcaLivePersonIds: null,
-  hideWcaLiveId: false, nametagLogoMode: 'hidden', nametagQrMode: 'back-only', nametagLayout: 'vertical',
+  hideWcaLiveId: false, nametagLogoMode: 'hidden', nametagQrMode: 'back-only', nametagDutyLayout: 'by-role', nametagLayout: 'vertical',
   splitPdfsByStage: false, mergeScorecardRounds: false, otsBlanks: false, staffNametags: true, staffCsv: [], nametagCompetitorId: false, scorecardsA6: false,
   finalStationNumbers: true, stationsPerStage: null,
   customEvents: [], scorecardCheckMode: 'per-group-card',
@@ -526,6 +526,28 @@ describe('nametag duty lines name the stage as the scorecards do', () => {
     const [p1, p2] = parseWCIF(wcif, cfg()).nametags;
     expect(p1.compete).toEqual(['FMC: Side room 1']);
     expect(p2.judge).toEqual(['FMC: Main hall 1']);
+  });
+
+  it('lists events in the order the person first has a duty in them, the same in every role', () => {
+    const at = (c: ChildActivity, startTime: string) => ({ ...c, startTime });
+    // By name: 2x2x2, 3x3x3, Clock, Skewb. By start: Skewb 08:00Z, 3x3x3 09:00Z, Clock and 2x2x2 10:00Z.
+    // Skewb's start is written 10:00+02:00, which sorts after 3x3x3's 09:00Z as text. This order
+    // therefore fails if start times are compared as strings.
+    const r = room('Main Hall', [
+      act('222', 1, [at(ch(100, '222', 1, 1), '2024-01-01T10:00:00Z')]),
+      act('333', 1, [at(ch(101, '333', 1, 1), '2024-01-01T09:00:00Z'), at(ch(102, '333', 1, 2), '2024-01-01T12:00:00Z')]),
+      act('skewb', 1, [at(ch(103, 'skewb', 1, 1), '2024-01-01T10:00:00+02:00'), at(ch(104, 'skewb', 1, 2), '2024-01-01T13:00:00Z')]),
+      act('clock', 1, [at(ch(105, 'clock', 1, 1), '2024-01-01T10:00:00Z')]),
+    ]);
+    const events = ['222', '333', 'skewb', 'clock'].map(id => evt(id as EventId, [rSpec('a')]));
+    // This person judges 3x3x3 and Skewb before competing in them, so those two events come first only
+    // if judging counts as a first duty.
+    const [tag] = parseWCIF(mkWCIF(events, [r], [
+      per(1, [{ aid: 100 }, { aid: 102 }, { aid: 104 }, { aid: 105 }], { staff: { 'staff-judge': [101, 103] } }),
+    ]), cfg()).nametags;
+    expect(tag.dutyEvents).toEqual(['Skewb', '3x3x3', '2x2x2', 'Clock']);
+    expect(tag.compete).toEqual(['Skewb: Group 2', '3x3x3: Group 2', '2x2x2: Group 1', 'Clock: Group 1']);
+    expect(tag.judge).toEqual(['Skewb: Group 1', '3x3x3: Group 1']);
   });
 
   it('a round on one stage keeps "Group N", even in a room named after a colour', () => {

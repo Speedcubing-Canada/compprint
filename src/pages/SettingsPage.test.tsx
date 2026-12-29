@@ -11,7 +11,7 @@ import {
   writeSettings,
 } from '../lib/flowState';
 import { NO_DOCUMENTS } from '../lib/generationScope';
-import { writePresetSettings } from '../presets';
+import { PRESETS, writePresetSettings } from '../presets';
 import SettingsPage from './SettingsPage';
 
 // The one page whose whole form is seeded from storage, so back-navigation from /generate
@@ -257,7 +257,7 @@ describe('restoring the previous submission', () => {
   it('re-submits everything it restored', async () => {
     const settings = stored({
       language: 'fr', secondaryLanguage: 'en', paperFormat: 'A4', secondRoundMode: 'blanks',
-      nametagLayout: 'horizontal', nametagQrMode: 'both-sides', scorecardCheckMode: 'none',
+      nametagLayout: 'horizontal', nametagQrMode: 'both-sides', nametagDutyLayout: 'by-event', scorecardCheckMode: 'none',
       hideWcaLiveId: true, wcaLiveId: '9667', useDefaultLogo: true, liveResultsMode: 'ilr',
       scorecardCompNameWithLogo: true, coverTiming: true, underlineSharedFirstNames: true,
       scrambleDoubleCheck: true, scrambleDoubleCheckRounds: ['firstRound'],
@@ -269,6 +269,31 @@ describe('restoring the previous submission', () => {
     generate();
 
     expect(readSettings()).toEqual(settings);
+  });
+});
+
+describe('name tag assignments layout', () => {
+  const byRole = () => screen.queryByRole('radio', { name: /By role/ }) as HTMLInputElement | null;
+  const byEvent = () => screen.queryByRole('radio', { name: /By event/ }) as HTMLInputElement | null;
+
+  it('starts by role, and saves the table when picked', async () => {
+    await renderSettings();
+    expect(byRole()?.checked).toBe(true);
+    fireEvent.click(byEvent()!);
+    generate();
+    expect(readSettings()?.nametagDutyLayout).toBe('by-event');
+  });
+
+  it('starts by event with the British Columbia preset', async () => {
+    writePresetSettings(PRESETS.find(p => p.id === 'british-columbia')!.settings);
+    await renderSettings();
+    expect(byEvent()?.checked).toBe(true);
+  });
+
+  it('is hidden when QR codes print on both sides, as no assignment does', async () => {
+    await renderSettings();
+    fireEvent.click(screen.getByRole('radio', { name: /Both sides/ }));
+    expect(byEvent()).toBeNull();
   });
 });
 
