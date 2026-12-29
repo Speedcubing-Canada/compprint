@@ -147,26 +147,40 @@ export function dutyTableRows(entry: NametTagEntry): DutyTableRow[] {
 export const cellLines = (cell: string | undefined, stack: boolean) =>
   !cell ? [] : stack ? cell.replace(/, /g, ',\n').split('\n') : [cell];
 
-function tableAt(rows: DutyTableRow[], panel: NametagPanel, availH: number, fs: number, blockCount: number, stack: boolean) {
+/**
+ * The by-event table's text widths at 1pt, and how many lines each row prints, with or without
+ * stacked cells. tableAt scales these widths to each size nametagTableFit tries. Measuring the text
+ * again at every size would freeze the generate page for a moment.
+ */
+function measureTable(rows: DutyTableRow[], panel: NametagPanel, stack: boolean) {
+  const cols = KINDS.filter(kind => rows.some(r => r.cells[kind])).map(kind => {
+    const label = panel.labels[kind].replace(/:$/, '');
+    const cells = rows.flatMap(r => cellLines(r.cells[kind], stack)).map(line => textWidth(line, 1, true));
+    return { kind, label, labelW: textWidth(label, 1, false), cellW: Math.max(0, ...cells) };
+  });
+  return {
+    rows, stack, cols,
+    eventW: Math.max(0, ...rows.map(r => textWidth(r.event, 1, false))),
+    lines: new Map(rows.map(r => [r, Math.max(1, ...cols.map(c => cellLines(r.cells[c.kind], stack).length))])),
+  };
+}
+
+function tableAt(measured: ReturnType<typeof measureTable>, panel: NametagPanel, availH: number, fs: number, blockCount: number) {
+  const { rows, stack, lines } = measured;
   const blockW = (nametagInnerW(panel.panelW) - (blockCount - 1) * TABLE_BLOCK_GAP) / blockCount;
   const headFs = tableHeadFs(fs);
   const gap = fs * 0.55;
   // Bold kerning can print a cell wider than textWidth measures, and the cell would wrap. KERN_SLACK
   // covers a whole line of duties; a cell is much shorter, so half of KERN_SLACK is enough.
   const pad = gap + KERN_SLACK / 2;
-  const eventW = Math.max(0, ...rows.map(r => textWidth(r.event, fs, false))) + pad;
-  const cols = KINDS.filter(kind => rows.some(r => r.cells[kind])).map(kind => {
-    const label = panel.labels[kind].replace(/:$/, '');
-    const cells = rows.flatMap(r => cellLines(r.cells[kind], stack)).map(line => textWidth(line, fs, true));
-    return { kind, label, w: Math.max(textWidth(label, headFs, false), ...cells) + pad };
-  });
+  const eventW = measured.eventW * fs + pad;
+  const cols = measured.cols.map(({ kind, label, labelW, cellW }) => ({ kind, label, w: Math.max(labelW * headFs, cellW * fs) + pad }));
   const natural = eventW + cols.reduce((sum, c) => sum + c.w, 0);
   // `natural` counts a gap after every column, but the last column needs none.
   const spareW = blockW - (natural - gap);
   const spread = Math.min(Math.max(0, blockW - natural) / (cols.length + 1), TABLE_MAX_SPREAD);
 
-  const rowH = (r: DutyTableRow) =>
-    Math.max(1, ...cols.map(c => cellLines(r.cells[c.kind], stack).length)) * fs * DUTY_LINE_HEIGHT + TABLE_ROW_PAD;
+  const rowH = (r: DutyTableRow) => lines.get(r)! * fs * DUTY_LINE_HEIGHT + TABLE_ROW_PAD;
   const rowsH = (block: DutyTableRow[]) => block.reduce((sum, r) => sum + rowH(r), 0);
   // Splits two blocks where the taller one is shortest. Splitting by row count would waste height,
   // because a row with stacked cells is taller than the others.
@@ -191,15 +205,16 @@ function tableAt(rows: DutyTableRow[], panel: NametagPanel, availH: number, fs: 
 export function nametagTableFit(entry: NametTagEntry, panel: NametagPanel) {
   const rows = dutyTableRows(entry);
   const availH = dutyAvailH(entry, panel);
-  const at = (fs: number, blockCount: number, stack: boolean) => tableAt(rows, panel, availH, fs, blockCount, stack);
-  const tooWide = at(DUTY_MIN_FS, 1, true).spareW < 0;
+  const flat = measureTable(rows, panel, false);
+  const stacked = measureTable(rows, panel, true);
+  const tooWide = tableAt(stacked, panel, availH, DUTY_MIN_FS, 1).spareW < 0;
   for (let fs: number = NAMETAG_DUTY_LABEL.fs; fs > 1; fs -= 0.25)
     for (const blockCount of [1, 2])
-      for (const stack of [false, true]) {
-        const table = at(fs, blockCount, stack);
+      for (const measured of [flat, stacked]) {
+        const table = tableAt(measured, panel, availH, fs, blockCount);
         if (table.spare >= 0 && table.spareW >= 0) return { ...table, availH, tooWide, fits: fs >= DUTY_MIN_FS };
       }
-  return { ...at(1, 1, true), availH, tooWide, fits: false };
+  return { ...tableAt(stacked, panel, availH, 1, 1), availH, tooWide, fits: false };
 }
 
 /**
