@@ -4,12 +4,12 @@
   "region": "Canada",
   "documents": {
     "scheduleTracker": false,
-    "nametags": false,
     "roundChecklist": true,
     "groupOverview": true
   },
   "settings": {
     "language": "en",
+    "nametagDutyLayout": "by-event",
     "underlineSharedFirstNames": true
   }
 }

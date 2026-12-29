@@ -4,6 +4,7 @@
 import type { CompetitionSettings, NametTagLogoMode } from '../types/settings';
 import type { NametTagEntry } from '../lib/wcif-parser';
 import { resolveLogo } from '../lib/logo';
+import { getNametTagStrings } from '../lib/i18n';
 import {
   NAMETAG_CONFIGS, NAMETAG_DUTY_LABEL, NAMETAG_H,
   nametagCompactDutyH, nametagDutyH, nametagIconSize, nametagInnerW,
@@ -62,33 +63,38 @@ function dutyRowsH(rows: number[][], width: number, fs: number, wrapWide: boolea
 }
 
 /**
- * The front panel's layout and size, the logo, and whether QR codes print on both sides, as a
- * document's settings print them.
+ * The front panel's layout and size, the logo, whether QR codes print on both sides, and how and in
+ * which language the duties are laid out, as a document's settings print them.
  */
 export function nametagPanel(settings: CompetitionSettings) {
   const compact = settings.nametagLayout === 'horizontal';
   const { panelW, panelH } = compact ? NAMETAG_H : NAMETAG_CONFIGS[settings.paperFormat];
   const logoDataUrl = resolveLogo(settings);
   const logoMode: NametTagLogoMode = logoDataUrl ? settings.nametagLogoMode : 'hidden';
-  return { compact, panelW, panelH, logoDataUrl, logoMode, qrBothSides: settings.nametagQrMode === 'both-sides' };
+  return {
+    compact, panelW, panelH, logoDataUrl, logoMode,
+    qrBothSides: settings.nametagQrMode === 'both-sides',
+    dutyTable: settings.nametagDutyLayout === 'by-event',
+    labels: getNametTagStrings(settings.language),
+  };
 }
 export type NametagPanel = ReturnType<typeof nametagPanel>;
 
+const KINDS = ['compete', 'scramble', 'judge', 'run'] as const;
+
 /** The front's duty rows in print order, without empty ones. `kind` is the row's label key in NametTagStrings. */
 export const dutyRows = (entry: NametTagEntry) =>
-  (['compete', 'scramble', 'judge', 'run'] as const).map(kind => ({ kind, duties: entry[kind] })).filter(r => r.duties.length > 0);
+  KINDS.map(kind => ({ kind, duties: entry[kind] })).filter(r => r.duties.length > 0);
 
 /** Whether the front prints duties. Both-sides QR mode and non-competing staff print QR codes there instead. */
 export const frontShowsDuties = (entry: NametTagEntry, panel: NametagPanel) => !panel.qrBothSides && !entry.nonCompeting;
 
-function dutySpace(entry: NametTagEntry, { compact, panelW, panelH, logoMode }: NametagPanel) {
-  const rows = dutyRows(entry).map(r => r.duties.map(itemWidth));
-  const columnW = nametagInnerW(panelW) - NAMETAG_DUTY_LABEL.w - KERN_SLACK;
-  if (!compact) return { rows, columnW, availH: nametagDutyH(panelH, logoMode) };
+function dutyAvailH(entry: NametTagEntry, { compact, panelW, panelH, logoMode }: NametagPanel) {
+  if (!compact) return nametagDutyH(panelH, logoMode);
   const name = compactNametagName(entry.name, panelW);
   const nameH = name.text.split('\n').length * name.fontSize * NAME_LINE_HEIGHT;
   const icons = entry.events.length;
-  return { rows, columnW, availH: nametagCompactDutyH(logoMode, nameH, icons ? nametagIconSize(panelW, icons, true) : 0) };
+  return nametagCompactDutyH(logoMode, nameH, icons ? nametagIconSize(panelW, icons, true) : 0);
 }
 
 /**
@@ -101,7 +107,9 @@ function dutySpace(entry: NametTagEntry, { compact, panelW, panelH, logoMode }: 
  * negative or `tooWide` is set.
  */
 export function nametagDutyFit(entry: NametTagEntry, panel: NametagPanel) {
-  const { rows, columnW, availH } = dutySpace(entry, panel);
+  const rows = dutyRows(entry).map(r => r.duties.map(itemWidth));
+  const columnW = nametagInnerW(panel.panelW) - NAMETAG_DUTY_LABEL.w - KERN_SLACK;
+  const availH = dutyAvailH(entry, panel);
   const tooWide = Math.max(0, ...rows.flat()) * DUTY_MIN_FS > columnW;
   let fs = NAMETAG_DUTY_LABEL.fs;
   while (fs > DUTY_MIN_FS && dutyRowsH(rows, columnW, fs, tooWide) > availH) fs -= 0.25;
@@ -109,10 +117,110 @@ export function nametagDutyFit(entry: NametTagEntry, panel: NametagPanel) {
   return { fs, availH, spare, tooWide, fits: spare >= 0 && !tooWide };
 }
 
+// Sizes of the by-event table: a header line naming the roles, then one ruled row per event, in one
+// block or two side by side. NametTagDocument draws the table with the same constants, so the height
+// tableAt computes matches the print.
+export const TABLE_TOP = 3;
+export const TABLE_ROW_PAD = 1.6;
+export const TABLE_BLOCK_GAP = 9;
+// The most spare width given to each column, the event names included. Without a cap, a table with
+// one or two narrow columns would spread them so far apart that a row is hard to read across.
+const TABLE_MAX_SPREAD = 14;
+export const tableHeadFs = (fs: number) => Math.min(fs, Math.max(5, fs * 0.8));
+
+type DutyKind = typeof KINDS[number];
+export interface DutyTableRow { event: string; cells: Partial<Record<DutyKind, string>> }
+
+/** The tag's events in schedule order, with its groups in each role. */
+export function dutyTableRows(entry: NametTagEntry): DutyTableRow[] {
+  const byEvent = new Map(entry.dutyEvents.map((event): [string, DutyTableRow] => [event, { event, cells: {} }]));
+  for (const { kind, duties } of dutyRows(entry))
+    for (const duty of duties) {
+      const parts = dutyParts(duty);
+      const row = parts && byEvent.get(parts.event);
+      if (row) row.cells[kind] = parts.groups;
+    }
+  return [...byEvent.values()];
+}
+
+/** A cell's printed lines: `stack` puts each stage of "Red 1, Blue 3" on its own line. */
+export const cellLines = (cell: string | undefined, stack: boolean) =>
+  !cell ? [] : stack ? cell.replace(/, /g, ',\n').split('\n') : [cell];
+
 /**
- * Names on the tags whose front prints duties that do not fit it even at DUTY_MIN_FS. `tooWide` tags
- * have an item longer than the duty column, usually from a long stage name. `crowded` tags have too
- * many lines for the panel's height.
+ * The by-event table's text widths at 1pt, and how many lines each row prints, with or without
+ * stacked cells. tableAt scales these widths to each size nametagTableFit tries. Measuring the text
+ * again at every size would freeze the generate page for a moment.
+ */
+function measureTable(rows: DutyTableRow[], panel: NametagPanel, stack: boolean) {
+  const cols = KINDS.filter(kind => rows.some(r => r.cells[kind])).map(kind => {
+    const label = panel.labels[kind].replace(/:$/, '');
+    const cells = rows.flatMap(r => cellLines(r.cells[kind], stack)).map(line => textWidth(line, 1, true));
+    return { kind, label, labelW: textWidth(label, 1, false), cellW: Math.max(0, ...cells) };
+  });
+  return {
+    rows, stack, cols,
+    eventW: Math.max(0, ...rows.map(r => textWidth(r.event, 1, false))),
+    lines: new Map(rows.map(r => [r, Math.max(1, ...cols.map(c => cellLines(r.cells[c.kind], stack).length))])),
+  };
+}
+
+function tableAt(measured: ReturnType<typeof measureTable>, panel: NametagPanel, availH: number, fs: number, blockCount: number) {
+  const { rows, stack, lines } = measured;
+  const blockW = (nametagInnerW(panel.panelW) - (blockCount - 1) * TABLE_BLOCK_GAP) / blockCount;
+  const headFs = tableHeadFs(fs);
+  const gap = fs * 0.55;
+  // Bold kerning can print a cell wider than textWidth measures, and the cell would wrap. KERN_SLACK
+  // covers a whole line of duties; a cell is much shorter, so half of KERN_SLACK is enough.
+  const pad = gap + KERN_SLACK / 2;
+  const eventW = measured.eventW * fs + pad;
+  const cols = measured.cols.map(({ kind, label, labelW, cellW }) => ({ kind, label, w: Math.max(labelW * headFs, cellW * fs) + pad }));
+  const natural = eventW + cols.reduce((sum, c) => sum + c.w, 0);
+  // `natural` counts a gap after every column, but the last column needs none.
+  const spareW = blockW - (natural - gap);
+  const spread = Math.min(Math.max(0, blockW - natural) / (cols.length + 1), TABLE_MAX_SPREAD);
+
+  const rowH = (r: DutyTableRow) => lines.get(r)! * fs * DUTY_LINE_HEIGHT + TABLE_ROW_PAD;
+  const rowsH = (block: DutyTableRow[]) => block.reduce((sum, r) => sum + rowH(r), 0);
+  // Splits two blocks where the taller one is shortest. Splitting by row count would waste height,
+  // because a row with stacked cells is taller than the others.
+  let blocks = [rows];
+  if (blockCount === 2)
+    for (let i = 1; i < rows.length; i++) {
+      const split = [rows.slice(0, i), rows.slice(i)];
+      if (Math.max(...split.map(rowsH)) < Math.max(...blocks.map(rowsH))) blocks = split;
+    }
+  const height = headFs * DUTY_LINE_HEIGHT + TABLE_ROW_PAD + Math.max(...blocks.map(rowsH));
+  const spare = availH - TABLE_TOP - height;
+  return { fs, blocks, blockW, stack, spare, spareW, eventW: eventW + spread, cols: cols.map(c => ({ ...c, w: c.w + spread })) };
+}
+
+/**
+ * The by-event table as it prints, at the largest quarter point up to NAMETAG_DUTY_LABEL.fs that
+ * fits the front panel. At equal size, one block wins over two, and unstacked cells over stacked.
+ * `fits` is false when the table does not fit at DUTY_MIN_FS. The table then prints smaller than
+ * DUTY_MIN_FS, because the panel would cut off its last events otherwise. `tooWide` says why it does
+ * not fit: the columns are wider than the whole card at DUTY_MIN_FS, usually from a long stage name.
+ */
+export function nametagTableFit(entry: NametTagEntry, panel: NametagPanel) {
+  const rows = dutyTableRows(entry);
+  const availH = dutyAvailH(entry, panel);
+  const flat = measureTable(rows, panel, false);
+  const stacked = measureTable(rows, panel, true);
+  const tooWide = tableAt(stacked, panel, availH, DUTY_MIN_FS, 1).spareW < 0;
+  for (let fs: number = NAMETAG_DUTY_LABEL.fs; fs > 1; fs -= 0.25)
+    for (const blockCount of [1, 2])
+      for (const measured of [flat, stacked]) {
+        const table = tableAt(measured, panel, availH, fs, blockCount);
+        if (table.spare >= 0 && table.spareW >= 0) return { ...table, availH, tooWide, fits: fs >= DUTY_MIN_FS };
+      }
+  return { ...tableAt(stacked, panel, availH, 1, 1), availH, tooWide, fits: false };
+}
+
+/**
+ * Names on the tags whose front prints duties that do not fit it even at DUTY_MIN_FS, in the layout
+ * the settings pick. `tooWide` tags have an item or a table column too long for the card, usually
+ * from a long stage name. `crowded` tags have too many duties for the panel.
  */
 export function overfullNametags(nametags: NametTagEntry[], settings: CompetitionSettings) {
   const panel = nametagPanel(settings);
@@ -120,9 +228,9 @@ export function overfullNametags(nametags: NametTagEntry[], settings: Competitio
   const tooWide: string[] = [];
   for (const t of nametags) {
     if (!frontShowsDuties(t, panel)) continue;
-    const fit = nametagDutyFit(t, panel);
+    const fit = panel.dutyTable ? nametagTableFit(t, panel) : nametagDutyFit(t, panel);
     if (fit.tooWide) tooWide.push(t.name);
-    else if (fit.spare < 0) crowded.push(t.name);
+    else if (!fit.fits) crowded.push(t.name);
   }
   return { crowded, tooWide };
 }

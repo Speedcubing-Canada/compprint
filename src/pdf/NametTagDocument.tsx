@@ -15,7 +15,10 @@ import {
 } from './layoutConstants';
 import './fontSetup';
 import { badgeFs, compactNametagName, compNameFs, compNameW, fitLineFs, nametagName, NAME_LINE_HEIGHT, textWidth } from './nameFit';
-import { DUTY_LINE_GAP, DUTY_LINE_HEIGHT, DUTY_ROW_GAP, dutyItemGap, dutyParts, dutyRows, frontShowsDuties, nametagDutyFit, nametagPanel, type NametagPanel } from './nametagDuties';
+import {
+  cellLines, DUTY_LINE_GAP, DUTY_LINE_HEIGHT, DUTY_ROW_GAP, dutyItemGap, dutyParts, dutyRows, frontShowsDuties,
+  nametagDutyFit, nametagPanel, nametagTableFit, TABLE_BLOCK_GAP, TABLE_ROW_PAD, TABLE_TOP, tableHeadFs, type NametagPanel,
+} from './nametagDuties';
 
 // Not "WCA Live": that site is being retired, the registrant number outlives it.
 const ID_PREFIX = 'ID: ';
@@ -100,6 +103,49 @@ function DutyLines({ duties, fontSize }: { duties: string[]; fontSize: number })
           </Text>
         );
       })}
+    </View>
+  );
+}
+
+function DutyRows({ entry, panel }: { entry: NametTagEntry; panel: NametagPanel }) {
+  const { fs } = nametagDutyFit(entry, panel);
+  return (
+    <View style={s.dutiesSection}>
+      {dutyRows(entry).map(({ kind, duties }) => (
+        <View key={kind} style={s.dutyRow}>
+          <Text style={[s.dutyLabel, { fontSize: fs, lineHeight: DUTY_LINE_HEIGHT }]}>{panel.labels[kind]}</Text>
+          <DutyLines duties={duties} fontSize={fs} />
+        </View>
+      ))}
+    </View>
+  );
+}
+
+function DutyTable({ entry, panel }: { entry: NametTagEntry; panel: NametagPanel }) {
+  const { fs, blocks, blockW, eventW, cols, stack } = nametagTableFit(entry, panel);
+  const text: Style = { fontSize: fs, lineHeight: DUTY_LINE_HEIGHT };
+  return (
+    <View style={s.dutyTable}>
+      {blocks.map((rows, i) => (
+        <View key={i} style={{ width: blockW }}>
+          <View style={s.tableHead}>
+            <View style={{ width: eventW }} />
+            {cols.map(c => <Text key={c.kind} style={[text, { width: c.w, fontSize: tableHeadFs(fs) }]}>{c.label}</Text>)}
+          </View>
+          {rows.map(({ event, cells }) => (
+            <View key={event} style={s.tableRow}>
+              <Text style={[text, { width: eventW }]}>{event}</Text>
+              {cols.map(c => (
+                // One Text per line: react-pdf counts a "\n" as part of the line's width, so a line that
+                // just fits its column would wrap.
+                <View key={c.kind} style={{ width: c.w }}>
+                  {cellLines(cells[c.kind], stack).map((line, j) => <Text key={j} style={[text, { fontFamily: FONT_BOLD }]}>{line}</Text>)}
+                </View>
+              ))}
+            </View>
+          ))}
+        </View>
+      ))}
     </View>
   );
 }
@@ -206,29 +252,19 @@ function PanelFrame({ pos, panel, children }: {
   );
 }
 
-function FrontPanel({ entry, panel, pos, compName, qr, qrSize, nametTagStrings }: {
+function FrontPanel({ entry, panel, pos, compName, qr, qrSize }: {
   entry: NametTagEntry; panel: NametagPanel;
   pos: { left: number; top: number }; compName: string;
   qr: QrConfig; qrSize: number;
-  nametTagStrings: NametTagStrings;
 }) {
   if (!frontShowsDuties(entry, panel)) {
-    return <QrPanel entry={entry} panel={panel} pos={pos} compName={compName} titleText={entry.titleFront} qr={qr} qrSize={qrSize} strings={nametTagStrings} />;
+    return <QrPanel entry={entry} panel={panel} pos={pos} compName={compName} titleText={entry.titleFront} qr={qr} qrSize={qrSize} strings={panel.labels} />;
   }
-
-  const { fs } = nametagDutyFit(entry, panel);
 
   return (
     <PanelFrame pos={pos} panel={panel}>
       <PanelTop entry={entry} panel={panel} compName={compName} titleText={entry.titleFront} />
-      <View style={s.dutiesSection}>
-        {dutyRows(entry).map(({ kind, duties }) => (
-          <View key={kind} style={s.dutyRow}>
-            <Text style={[s.dutyLabel, { fontSize: fs, lineHeight: DUTY_LINE_HEIGHT }]}>{nametTagStrings[kind]}</Text>
-            <DutyLines duties={duties} fontSize={fs} />
-          </View>
-        ))}
-      </View>
+      {panel.dutyTable ? <DutyTable entry={entry} panel={panel} /> : <DutyRows entry={entry} panel={panel} />}
     </PanelFrame>
   );
 }
@@ -246,6 +282,10 @@ function QrPanel({ entry, panel, pos, compName, titleText, qr, qrSize, strings }
     </PanelFrame>
   );
 }
+
+// Thickness of the line above each table row. The row's bottom padding shrinks by as much, because
+// tableAt in nametagDuties.ts budgets TABLE_ROW_PAD for the padding and the line together.
+const TABLE_RULE = 0.4;
 
 const s = StyleSheet.create({
   panel: {
@@ -266,6 +306,9 @@ const s = StyleSheet.create({
   dutiesSection: { flexDirection: 'column', flex: 1, rowGap: DUTY_ROW_GAP, justifyContent: 'space-evenly' },
   dutyRow:    { flexDirection: 'row', alignItems: 'flex-start' },
   dutyLabel:  { fontFamily: FONT_BOLD, width: NAMETAG_DUTY_LABEL.w, flexShrink: 0 },
+  dutyTable:  { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: TABLE_BLOCK_GAP, paddingTop: TABLE_TOP },
+  tableHead:  { flexDirection: 'row', paddingBottom: TABLE_ROW_PAD },
+  tableRow:   { flexDirection: 'row', borderTop: `${TABLE_RULE}pt solid #bbb`, paddingTop: TABLE_ROW_PAD / 2, paddingBottom: TABLE_ROW_PAD / 2 - TABLE_RULE },
   qrSection:  { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14 },
   qrCol:      { flexDirection: 'column', alignItems: 'center' },
   qrLabel:    { fontSize: C.labelFs, textAlign: 'center', color: '#444', marginTop: C.labelGap },
@@ -302,7 +345,6 @@ export function NametTagDocument({ nametags, settings }: Props) {
     wcaLivePersonIds: settings.wcaLivePersonIds,
   };
 
-  const nametTagStrings = getNametTagStrings(settings.language);
   // The back is printed in the secondary language, like its title.
   const backStrings = getNametTagStrings(settings.secondaryLanguage ?? settings.language);
 
@@ -325,7 +367,6 @@ export function NametTagDocument({ nametags, settings }: Props) {
                 key={`f${ei}`} entry={entry} panel={panel} pos={frontPos}
                 compName={competitionName}
                 qr={qr} qrSize={qrSize}
-                nametTagStrings={nametTagStrings}
               />,
               <QrPanel
                 key={`b${ei}`} entry={entry} panel={panel} pos={backPos}

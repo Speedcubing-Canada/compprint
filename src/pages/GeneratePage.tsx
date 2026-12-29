@@ -201,13 +201,13 @@ export default function GeneratePage() {
 
                 {overfull.crowded.length > 0 && (
                   <WarningBanner>
-                    {t('warnings.nametag_duties_overflow', { names: overfull.crowded.join(', ') })}
+                    {t(settings.nametagDutyLayout === 'by-event' ? 'warnings.nametag_duties_table_overflow' : 'warnings.nametag_duties_overflow', { names: overfull.crowded.join(', ') })}
                     {settings.nametagLayout === 'horizontal' && ` ${t('warnings.nametag_duties_vertical_hint')}`}
                   </WarningBanner>
                 )}
 
                 {overfull.tooWide.length > 0 && (
-                  <WarningBanner>{t('warnings.nametag_duties_too_wide', { names: overfull.tooWide.join(', ') })}</WarningBanner>
+                  <WarningBanner>{t(settings.nametagDutyLayout === 'by-event' ? 'warnings.nametag_duties_table_too_wide' : 'warnings.nametag_duties_too_wide', { names: overfull.tooWide.join(', ') })}</WarningBanner>
                 )}
 
                 {hasOversizedPdf(jobs.filter(j => j.kind === 'scorecards' && j.mergedRounds), settings.scorecardsA6) && (

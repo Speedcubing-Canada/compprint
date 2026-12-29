@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { parseWCIF } from '../lib/wcif-parser';
 import { testSettings } from '../test/fixtures';
-import { DUTY_MIN_FS, nametagDutyFit, nametagPanel, overfullNametags } from './nametagDuties';
+import { DUTY_MIN_FS, dutyTableRows, nametagDutyFit, nametagPanel, nametagTableFit, overfullNametags } from './nametagDuties';
 import { NAMETAG_DUTY_LABEL } from './layoutConstants';
 import type { WCIF } from '../types/wcif';
 
@@ -27,6 +27,46 @@ describe('nametagDutyFit', () => {
   it('stops at the size floor when nothing fits', () => {
     const huge = { ...tags[0]!, judge: Array.from({ length: 60 }, (_, i) => `Event ${i}: Red 1 & Blue 2 & Orange 3`) };
     expect(nametagDutyFit(huge, horizontal)).toMatchObject({ fs: DUTY_MIN_FS, fits: false });
+  });
+});
+
+describe('nametagTableFit', () => {
+  const table = nametagPanel(settings({ nametagLayout: 'horizontal', nametagDutyLayout: 'by-event' }));
+  const tag = (duties: Partial<typeof tags[0]>) =>
+    ({ ...tags[0]!, compete: [], scramble: [], judge: [], run: [], dutyEvents: [], ...duties });
+
+  it('gathers an event\'s roles in one row, in schedule order', () => {
+    const t = tag({ dutyEvents: ['Skewb', '3x3x3'], compete: ['Skewb: Red 2', '3x3x3: Red 1, Blue 3'], judge: ['3x3x3: Red 2'] });
+    expect(dutyTableRows(t)).toEqual([
+      { event: 'Skewb', cells: { compete: 'Red 2' } },
+      { event: '3x3x3', cells: { compete: 'Red 1, Blue 3', judge: 'Red 2' } },
+    ]);
+  });
+
+  it('prints a light tag at the label size, with columns only for the roles it has', () => {
+    const fit = nametagTableFit(tag({ dutyEvents: ['3x3x3'], compete: ['3x3x3: Red 1'], judge: ['3x3x3: Red 2'] }), table);
+    expect(fit).toMatchObject({ fs: NAMETAG_DUTY_LABEL.fs, fits: true });
+    expect(fit.cols.map(c => c.label)).toEqual(['Compete', 'Judge']);
+    expect(fit.blocks).toHaveLength(1);
+  });
+
+  it('is crowded, not too wide, with 13 events in every role, and shrinks rather than clip an event', () => {
+    const dutyEvents = Array.from({ length: 13 }, (_, i) => `Event ${i}`);
+    const all = dutyEvents.map(e => `${e}: Orange 1 & 2`);
+    const fit = nametagTableFit(tag({ dutyEvents, compete: all, scramble: all, judge: all, run: all }), table);
+    expect(fit).toMatchObject({ tooWide: false, fits: false });
+    expect(fit.fs).toBeLessThan(DUTY_MIN_FS);
+    expect(fit.spare).toBeGreaterThanOrEqual(0);
+    expect(fit.spareW).toBeGreaterThanOrEqual(0);
+  });
+
+  it('is too wide when one stage name outgrows the card, and shrinks rather than wrap', () => {
+    const hall = 'Gymnase principal du centre sportif municipal, salle omnisports du deuxième étage avec vestiaires et gradins, entrée par le stationnement nord 1';
+    const fit = nametagTableFit(tag({ dutyEvents: ['3x3x3'], compete: [`3x3x3: ${hall}`], judge: [`3x3x3: ${hall}`] }), table);
+    expect(fit).toMatchObject({ tooWide: true, fits: false });
+    expect(fit.fs).toBeLessThan(DUTY_MIN_FS);
+    expect(fit.spare).toBeGreaterThanOrEqual(0);
+    expect(fit.spareW).toBeGreaterThanOrEqual(0);
   });
 });
 

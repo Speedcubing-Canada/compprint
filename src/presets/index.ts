@@ -18,7 +18,7 @@ export interface Preset {
 export type PresetSettings = Partial<Pick<CompetitionSettings,
   | 'language' | 'secondaryLanguage' | 'paperFormat' | 'secondRoundMode'
   | 'useDefaultLogo' | 'hideWcaLiveId' | 'nametagCompetitorId'
-  | 'nametagLogoMode' | 'nametagQrMode' | 'nametagLayout'
+  | 'nametagLogoMode' | 'nametagQrMode' | 'nametagDutyLayout' | 'nametagLayout'
   | 'scorecardCheckMode' | 'scrambleDoubleCheckRegionTop' | 'mergeScorecardRounds' | 'coverTiming' | 'underlineSharedFirstNames'
 >> & {
   // A filename in ./logos, for an organization that prints the same logo at every competition.
@@ -47,6 +47,7 @@ const SETTING_VALUES: Record<keyof PresetSettings, readonly string[] | 'boolean'
   nametagCompetitorId: 'boolean',
   nametagLogoMode: ['hidden', 'with-name', 'logo-only'],
   nametagQrMode: ['back-only', 'both-sides'],
+  nametagDutyLayout: ['by-role', 'by-event'],
   nametagLayout: ['vertical', 'horizontal'],
   scorecardCheckMode: ['per-group-card', 'per-round-card', 'none'],
   scrambleDoubleCheckRegionTop: 'count',

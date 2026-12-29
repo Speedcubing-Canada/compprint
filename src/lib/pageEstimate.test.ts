@@ -43,7 +43,7 @@ function mkSettings(over: Partial<CompetitionSettings> = {}): CompetitionSetting
     language: 'en', secondaryLanguage: null, paperFormat: 'LETTER',
     secondRoundMode: 'blanks', logoDataUrl: null, useDefaultLogo: true,
     wcaLiveId: null, wcaLivePersonIds: null, hideWcaLiveId: false,
-    nametagLogoMode: 'with-name', nametagQrMode: 'back-only', nametagLayout: 'vertical',
+    nametagLogoMode: 'with-name', nametagQrMode: 'back-only', nametagDutyLayout: 'by-role', nametagLayout: 'vertical',
     customEvents: [], scorecardCheckMode: 'per-group-card',
     scrambleDoubleCheck: false, scrambleDoubleCheckRounds: [], scrambleDoubleCheckOverrides: {},
     generationScope: { mode: 'everything', documents: { ...DEFAULT_DOCUMENTS } },

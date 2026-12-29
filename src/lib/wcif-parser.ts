@@ -40,6 +40,9 @@ export interface NametTagEntry {
   scramble: string[];
   judge: string[];
   run: string[];
+  // The short name of every event in compete, scramble, judge and run, in schedule order. The names
+  // must be spelled as in those four lists, because the by-event table finds an event's duties by name.
+  dutyEvents: string[];
   // On-the-spot fill-in tag: QR codes point at the competition, not a person.
   blank?: boolean;
   // Non-competing staff or official: no personal results to link.
@@ -61,8 +64,29 @@ export interface FirstTimerEntry {
   blank?: boolean;
 }
 
+const DUTY_CODES: Assignment['assignmentCode'][] = ['competitor', 'staff-scrambler', 'staff-judge', 'staff-runner'];
+
+// The person's event ids, sorted by when their first duty in each event starts. All four duty lists
+// use this one order, so events do not change order from one row of the tag to the next.
+function dutyEventOrder(
+  assignments: Assignment[],
+  activityCodeMap: Record<number, string>,
+  activityStart: Record<number, number>,
+): string[] {
+  const first = new Map<string, number>();
+  for (const { assignmentCode, activityId } of assignments) {
+    const parsed = DUTY_CODES.includes(assignmentCode) && activityCodeMap[activityId]
+      ? parseActivityCode(activityCodeMap[activityId]) : null;
+    if (!parsed || groupOf(parsed) === undefined) continue;
+    first.set(parsed.eventId, Math.min(first.get(parsed.eventId) ?? Infinity, activityStart[activityId]));
+  }
+  const rank = (id: string) => (WCA_EVENT_ORDER as string[]).indexOf(id);
+  return [...first].sort(([a, ta], [b, tb]) => ta - tb || rank(a) - rank(b)).map(([id]) => id);
+}
+
 function buildDuties(
   assignments: Assignment[],
+  eventOrder: string[],
   code: Assignment['assignmentCode'],
   activityCodeMap: Record<number, string>,
   stageOf: (activityId: number, code: ActivityCode) => string | null,
@@ -89,8 +113,9 @@ function buildDuties(
     stages.get(stage)!.add(Number(group));
   }
 
-  return Object.entries(byEvent)
-    .map(([eventId, stages]) => {
+  return eventOrder.filter((eventId) => byEvent[eventId])
+    .map((eventId) => {
+      const stages = byEvent[eventId];
       const shortName = shortNames[eventId] ?? eventId;
       const label = [...stages]
         .map(([stage, groups]) => ({ stage, groups: [...groups].sort((a, b) => a - b) }))
@@ -98,8 +123,7 @@ function buildDuties(
         .map(({ stage, groups }) => (stage ? `${stage} ${groups.join(' & ')}` : dutyGroup(groups.join(' & '))))
         .join(', ');
       return `${shortName}: ${label}`;
-    })
-    .sort();
+    });
 }
 
 export interface ScorecardEntry {
@@ -514,6 +538,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
 
   // Activity maps
   const activityCode: Record<number, string> = {};
+  const activityStart: Record<number, number> = {};
   const activityStage: Record<number, string> = {};
   // Full room name per group activity - the Group Overview prints it verbatim, where
   // activityStage carries only the trimmed distinguishing token.
@@ -575,6 +600,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
         const stage = !token ? color : sharesRound ? `${color} ${token}` : token;
         if (!token) roomStaged.add(child.id);
         activityCode[child.id] = child.activityCode;
+        activityStart[child.id] = Date.parse(child.startTime);
         activityStage[child.id] = stage;
         activityRoom[child.id] = room.name;
         activityRoomIdx[child.id] = roomIdx;
@@ -1219,8 +1245,9 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
 
     const registeredSet = new Set(nonCompeting ? [] : person.registration?.eventIds as string[]);
     const events = WCA_EVENT_ORDER.filter(e => registeredSet.has(e));
+    const eventOrder = dutyEventOrder(person.assignments, activityCode, activityStart);
     const duties = (code: Assignment['assignmentCode']) =>
-      buildDuties(person.assignments, code, activityCode, dutyStage, shortNametTagNames, nametTagDutyStrings.dutyGroup);
+      buildDuties(person.assignments, eventOrder, code, activityCode, dutyStage, shortNametTagNames, nametTagDutyStrings.dutyGroup);
 
     nametags.push({
       name,
@@ -1237,6 +1264,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
       scramble: duties('staff-scrambler'),
       judge:    duties('staff-judge'),
       run:      duties('staff-runner'),
+      dutyEvents: eventOrder.map((id) => shortNametTagNames[id] ?? id),
       ...(nonCompeting ? { nonCompeting } : {}),
       ...(settings.nametagCompetitorId && !nonCompeting ? { competitorId: person.registrantId } : {}),
     });
@@ -1260,7 +1288,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
       role: 'competitor',
       titleFront: resolveTitle(nametTagTitles.front, 'competitor', false),
       titleBack:  resolveTitle(nametTagTitles.back,  'competitor', false),
-      events: [], compete: [], scramble: [], judge: [], run: [], blank: true,
+      events: [], compete: [], scramble: [], judge: [], run: [], dutyEvents: [], blank: true,
     };
     nametags.push(blankTag, blankTag, blankTag, blankTag);
 

@@ -2,7 +2,7 @@ import { useState, useRef, useEffect, useEffectEvent, type ChangeEvent, type Rea
 import { Check, ChevronDown, ChevronRight, Info, RectangleHorizontal, RectangleVertical } from 'lucide-react';
 import { Navigate, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
-import type { DoubleCheckRegionScope, DoubleCheckRound, LiveResultsMode, LocaleCode, NametTagLogoMode, NametTagQrMode, PaperFormat, ScorecardCheckMode, SecondRoundMode } from '../types/settings';
+import type { DoubleCheckRegionScope, DoubleCheckRound, LiveResultsMode, LocaleCode, NametTagDutyLayout, NametTagLogoMode, NametTagQrMode, PaperFormat, ScorecardCheckMode, SecondRoundMode } from '../types/settings';
 import type { GenerationScope, DocumentSelection } from '../lib/generationScope';
 import { LANGUAGES } from '../i18n/index';
 import { resolveDefaultPrimaryLanguage, secondaryLanguageRow, isCanadianLanguage } from '../lib/languageSelector';
@@ -86,6 +86,7 @@ export default function SettingsPage() {
     hideWcaLiveId: preset.hideWcaLiveId ?? false,
     nametagLogoMode: preset.nametagLogoMode ?? 'with-name',
     nametagQrMode: preset.nametagQrMode ?? 'back-only',
+    nametagDutyLayout: preset.nametagDutyLayout ?? 'by-role',
     nametagLayout: preset.nametagLayout ?? 'vertical',
     scorecardCheckMode: preset.scorecardCheckMode ?? 'per-group-card',
     coverTiming: preset.coverTiming,
@@ -125,7 +126,7 @@ export default function SettingsPage() {
   const {
     language, secondaryLanguage, paperFormat, secondRoundMode, logoDataUrl, useDefaultLogo,
     scorecardCompNameWithLogo, underlineSharedFirstNames,
-    liveResultsMode, wcaLiveId, hideWcaLiveId, nametagLogoMode, nametagQrMode, nametagLayout,
+    liveResultsMode, wcaLiveId, hideWcaLiveId, nametagLogoMode, nametagQrMode, nametagDutyLayout, nametagLayout,
     scorecardCheckMode, customEvents, splitPdfsByStage, scrambleDoubleCheckRounds,
     scrambleDoubleCheckOverrides, scrambleDoubleCheckWorldTop, scrambleDoubleCheckRegionTop,
     scrambleDoubleCheckRegionScope, otsBlanks, staffNametags, staffCsv, nametagCompetitorId, finalStationNumbers, stationsPerStage, scorecardsA6,
@@ -315,6 +316,11 @@ export default function SettingsPage() {
     { value: 'hidden',    label: t('settings.nametag.logo_hidden'),    description: t('settings.nametag.logo_hidden_desc') },
     { value: 'with-name', label: t('settings.nametag.logo_with_name'), description: t('settings.nametag.logo_with_name_desc') },
     { value: 'logo-only', label: t('settings.nametag.logo_only'),      description: t('settings.nametag.logo_only_desc') },
+  ];
+
+  const dutyLayoutOptions: { value: NametTagDutyLayout; label: string; description: string }[] = [
+    { value: 'by-role',  label: t('settings.nametag.duties_by_role'),  description: t('settings.nametag.duties_by_role_desc') },
+    { value: 'by-event', label: t('settings.nametag.duties_by_event'), description: t('settings.nametag.duties_by_event_desc') },
   ];
 
   const qrModeOptions: { value: NametTagQrMode; label: string; description: string }[] = [
@@ -667,6 +673,28 @@ export default function SettingsPage() {
               </label>
             ))}
           </fieldset>
+
+          {nametagQrMode === 'back-only' && (
+            <fieldset className={ui.optionGroup}>
+              <legend className={ui.groupLabel}>{t('settings.nametag.duties')}</legend>
+              {dutyLayoutOptions.map(opt => (
+                <label key={opt.value} className={`${ui.optionCard} ${nametagDutyLayout === opt.value ? ui.optionCardActive : ''}`}>
+                  <input
+                    type="radio"
+                    name="dutyLayout"
+                    value={opt.value}
+                    checked={nametagDutyLayout === opt.value}
+                    onChange={() => patch({ nametagDutyLayout: opt.value })}
+                    className={ui.radio}
+                  />
+                  <div>
+                    <div className={ui.optionLabel}>{opt.label}</div>
+                    <div className={ui.optionDesc}>{opt.description}</div>
+                  </div>
+                </label>
+              ))}
+            </fieldset>
+          )}
 
           <div className={s.subheading}>
             {t('settings.nametag.layout')}

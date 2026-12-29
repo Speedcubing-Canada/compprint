@@ -62,7 +62,7 @@ export default function RoundScopePage() {
       paperFormat: 'LETTER', secondRoundMode: 'blanks',
       logoDataUrl: null, useDefaultLogo: true, scorecardCompNameWithLogo: false,
       liveResultsMode: 'wca-live', wcaLiveId: null, wcaLivePersonIds: null, hideWcaLiveId: false,
-      nametagLogoMode: 'with-name', nametagQrMode: 'back-only', nametagLayout: 'vertical',
+      nametagLogoMode: 'with-name', nametagQrMode: 'back-only', nametagDutyLayout: 'by-role', nametagLayout: 'vertical',
       customEvents: [],
       // Detection-only parse; the real mode is chosen later on /settings.
       scorecardCheckMode: 'per-group-card', splitPdfsByStage: false, mergeScorecardRounds: false, otsBlanks: false, staffNametags: true, staffCsv: [], nametagCompetitorId: false, scorecardsA6: false,

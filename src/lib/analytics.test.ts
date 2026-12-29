@@ -29,7 +29,7 @@ function settings(over: Partial<CompetitionSettings> = {}): CompetitionSettings 
     staffCsv: [],
     nametagCompetitorId: false,
     nametagLogoMode: 'with-name',
-    nametagQrMode: 'back-only',
+    nametagQrMode: 'back-only', nametagDutyLayout: 'by-role',
     nametagLayout: 'vertical',
     customEvents: [],
     scorecardCheckMode: 'per-group-card',
