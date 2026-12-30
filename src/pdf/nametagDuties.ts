@@ -117,7 +117,7 @@ export function nametagDutyFit(entry: NametTagEntry, panel: NametagPanel) {
   return { fs, availH, spare, tooWide, fits: spare >= 0 && !tooWide };
 }
 
-// Sizes of the by-event table: a header line naming the roles, then one ruled row per event, in one
+// Sizes of the by-event table: a header line naming the roles, then one row per event, in one
 // block or two side by side. NametTagDocument draws the table with the same constants, so the height
 // tableAt computes matches the print.
 export const TABLE_TOP = 3;
@@ -126,6 +126,10 @@ export const TABLE_BLOCK_GAP = 9;
 // The most spare width given to each column, the event names included. Without a cap, a table with
 // one or two narrow columns would spread them so far apart that a row is hard to read across.
 const TABLE_MAX_SPREAD = 14;
+// The gap between one column's text and the next column at font size `fs`, so that they do not touch.
+// NametTagDocument draws the line between two columns inside this gap, so a smaller gap brings the
+// text closer to the line.
+export const tableColGap = (fs: number) => fs * 0.55;
 export const tableHeadFs = (fs: number) => Math.min(fs, Math.max(5, fs * 0.8));
 
 type DutyKind = typeof KINDS[number];
@@ -169,7 +173,7 @@ function tableAt(measured: ReturnType<typeof measureTable>, panel: NametagPanel,
   const { rows, stack, lines } = measured;
   const blockW = (nametagInnerW(panel.panelW) - (blockCount - 1) * TABLE_BLOCK_GAP) / blockCount;
   const headFs = tableHeadFs(fs);
-  const gap = fs * 0.55;
+  const gap = tableColGap(fs);
   // Bold kerning can print a cell wider than textWidth measures, and the cell would wrap. KERN_SLACK
   // covers a whole line of duties; a cell is much shorter, so half of KERN_SLACK is enough.
   const pad = gap + KERN_SLACK / 2;
@@ -192,7 +196,11 @@ function tableAt(measured: ReturnType<typeof measureTable>, panel: NametagPanel,
     }
   const height = headFs * DUTY_LINE_HEIGHT + TABLE_ROW_PAD + Math.max(...blocks.map(rowsH));
   const spare = availH - TABLE_TOP - height;
-  return { fs, blocks, blockW, stack, spare, spareW, eventW: eventW + spread, cols: cols.map(c => ({ ...c, w: c.w + spread })) };
+  // The last column is returned without the gap after it. With that gap, the columns can add up to more
+  // than blockW. The columns would then print narrower than the widths tableAt returns, with their text
+  // on top of the lines that NametTagDocument draws between columns.
+  const colW = (w: number, i: number) => w + spread - (i === cols.length - 1 ? gap : 0);
+  return { fs, blocks, blockW, stack, spare, spareW, eventW: eventW + spread, cols: cols.map((c, i) => ({ ...c, w: colW(c.w, i) })) };
 }
 
 /**

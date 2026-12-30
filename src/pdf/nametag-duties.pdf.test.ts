@@ -154,6 +154,15 @@ describe.skipIf(!hasPdftotext && !process.env.CI)('nametag duties stay inside th
           const expected = rows.reduce((sum, r) =>
             sum + Math.max(1, ...Object.values(r.cells).map(c => cellLines(c, fit.stack).length)), 1);
           expect(lines, `${who} lines in block ${i + 1}`).toHaveLength(expected);
+
+          // Each column must start where nametagTableFit's widths put it. The lines between columns are
+          // drawn from those widths, so a column printed anywhere else can have its text on a line.
+          let columnX = x + 0.5 + fit.eventW;
+          for (const c of fit.cols) {
+            const label = table.find(w => w.yMin - lines[0]! < 1 && Math.abs(w.xMin - columnX) < 0.5);
+            expect(label?.text, `${who} column starting at ${columnX.toFixed(1)}`).toBe(tokens(c.label)[0]);
+            columnX += c.w;
+          }
         });
 
         const printed = count(table.flatMap(w => tokens(w.text)));
