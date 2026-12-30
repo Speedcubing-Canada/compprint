@@ -17,7 +17,7 @@ import './fontSetup';
 import { badgeFs, compactNametagName, compNameFs, compNameW, fitLineFs, nametagName, NAME_LINE_HEIGHT, textWidth } from './nameFit';
 import {
   cellLines, DUTY_LINE_GAP, DUTY_LINE_HEIGHT, DUTY_ROW_GAP, dutyItemGap, dutyParts, dutyRows, frontShowsDuties,
-  nametagDutyFit, nametagPanel, nametagTableFit, TABLE_BLOCK_GAP, TABLE_ROW_PAD, TABLE_TOP, tableHeadFs, type NametagPanel,
+  nametagDutyFit, nametagPanel, nametagTableFit, TABLE_BLOCK_GAP, TABLE_ROW_PAD, TABLE_TOP, tableColGap, tableHeadFs, type NametagPanel,
 } from './nametagDuties';
 
 // Not "WCA Live": that site is being retired, the registrant number outlives it.
@@ -124,6 +124,7 @@ function DutyRows({ entry, panel }: { entry: NametTagEntry; panel: NametagPanel 
 function DutyTable({ entry, panel }: { entry: NametTagEntry; panel: NametagPanel }) {
   const { fs, blocks, blockW, eventW, cols, stack } = nametagTableFit(entry, panel);
   const text: Style = { fontSize: fs, lineHeight: DUTY_LINE_HEIGHT };
+  const dividerX = (col: number) => cols.slice(0, col).reduce((x, c) => x + c.w, eventW) - (tableColGap(fs) + TABLE_DIVIDER) / 2;
   return (
     <View style={s.dutyTable}>
       {blocks.map((rows, i) => (
@@ -132,8 +133,8 @@ function DutyTable({ entry, panel }: { entry: NametTagEntry; panel: NametagPanel
             <View style={{ width: eventW }} />
             {cols.map(c => <Text key={c.kind} style={[text, { width: c.w, fontSize: tableHeadFs(fs) }]}>{c.label}</Text>)}
           </View>
-          {rows.map(({ event, cells }) => (
-            <View key={event} style={s.tableRow}>
+          {rows.map(({ event, cells }, row) => (
+            <View key={event} style={[s.tableRow, row % 2 === 0 ? s.tableStripe : {}]}>
               <Text style={[text, { width: eventW }]}>{event}</Text>
               {cols.map(c => (
                 // One Text per line: react-pdf counts a "\n" as part of the line's width, so a line that
@@ -144,6 +145,7 @@ function DutyTable({ entry, panel }: { entry: NametTagEntry; panel: NametagPanel
               ))}
             </View>
           ))}
+          {cols.map((c, col) => <View key={c.kind} style={[s.tableDivider, { left: dividerX(col) }]} />)}
         </View>
       ))}
     </View>
@@ -283,9 +285,10 @@ function QrPanel({ entry, panel, pos, compName, titleText, qr, qrSize, strings }
   );
 }
 
-// Thickness of the line above each table row. The row's bottom padding shrinks by as much, because
-// tableAt in nametagDuties.ts budgets TABLE_ROW_PAD for the padding and the line together.
-const TABLE_RULE = 0.4;
+const TABLE_DIVIDER = 0.4;
+// How far a row's grey shading extends past the row's text on each side, in points. Without this
+// margin, the event names would touch the edge of the shading.
+const STRIPE_BLEED = 2;
 
 const s = StyleSheet.create({
   panel: {
@@ -308,7 +311,9 @@ const s = StyleSheet.create({
   dutyLabel:  { fontFamily: FONT_BOLD, width: NAMETAG_DUTY_LABEL.w, flexShrink: 0 },
   dutyTable:  { flex: 1, flexDirection: 'row', alignItems: 'flex-start', gap: TABLE_BLOCK_GAP, paddingTop: TABLE_TOP },
   tableHead:  { flexDirection: 'row', paddingBottom: TABLE_ROW_PAD },
-  tableRow:   { flexDirection: 'row', borderTop: `${TABLE_RULE}pt solid #bbb`, paddingTop: TABLE_ROW_PAD / 2, paddingBottom: TABLE_ROW_PAD / 2 - TABLE_RULE },
+  tableRow:   { flexDirection: 'row', paddingVertical: TABLE_ROW_PAD / 2, marginHorizontal: -STRIPE_BLEED, paddingHorizontal: STRIPE_BLEED },
+  tableStripe: { backgroundColor: '#EEEEEE' },
+  tableDivider: { position: 'absolute', top: 0, bottom: 0, width: TABLE_DIVIDER, backgroundColor: '#bbb' },
   qrSection:  { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14 },
   qrCol:      { flexDirection: 'column', alignItems: 'center' },
   qrLabel:    { fontSize: C.labelFs, textAlign: 'center', color: '#444', marginTop: C.labelGap },
