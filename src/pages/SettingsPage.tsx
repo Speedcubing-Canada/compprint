@@ -654,7 +654,7 @@ export default function SettingsPage() {
             </div>
           )}
 
-          <fieldset className={ui.optionGroup}>
+          <fieldset className={`${ui.optionGroup} ${s.nametagGroup}`}>
             <legend className={ui.groupLabel}>{t('settings.nametag.qr_codes')}</legend>
             {qrModeOptions.map(opt => (
               <label key={opt.value} className={`${ui.optionCard} ${nametagQrMode === opt.value ? ui.optionCardActive : ''}`}>
