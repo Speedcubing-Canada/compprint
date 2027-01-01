@@ -289,7 +289,9 @@ function QrPanel({ entry, panel, pos, compName, titleText, qr, qrSize, strings }
   );
 }
 
-const TABLE_DIVIDER = 0.4;
+// Width in points of the grey line between two columns. A thinner line is narrower than one pixel on most
+// screens, and PDF viewers then leave out some of the column lines.
+const TABLE_DIVIDER = 0.75;
 const TABLE_BREAK = 1.2;
 // How far a row's grey shading extends past the row's text on each side, in points. Without this
 // margin, the event names would touch the edge of the shading.
