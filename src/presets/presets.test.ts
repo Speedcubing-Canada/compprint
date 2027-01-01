@@ -192,7 +192,9 @@ describe('shipped presets', () => {
     expect(byId['british-columbia'].documents).toEqual({
       scheduleTracker: false, roundChecklist: true, groupOverview: true,
     });
-    expect(byId['british-columbia'].settings.nametagDutyLayout).toBe('by-event');
+    expect(byId['british-columbia'].settings).toMatchObject({
+      scorecardCheckMode: 'per-round-card', nametagDutyLayout: 'by-event',
+    });
     expect(byId.brasilia.documents).toEqual({
       scheduleTracker: false, nametags: false, firstTimerSlips: true,
     });
