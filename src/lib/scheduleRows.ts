@@ -51,7 +51,7 @@ function zonedFormat(timeZone: string, options: Intl.DateTimeFormatOptions): Int
 // checked too. Narrow on purpose: only lunch draws a rule.
 const LUNCH_NAME_RE = /\b(lunch|d[îi]ner|d[ée]jeuner|almuerzo|almo[çc]o|comida)\b/i;
 
-function isLunchActivity(activity: { activityCode: string; name: string }): boolean {
+export function isLunchActivity(activity: { activityCode: string; name: string }): boolean {
   if (parseActivityCode(activity.activityCode)) return false;
   return activity.activityCode === 'other-lunch' || LUNCH_NAME_RE.test(activity.name ?? '');
 }

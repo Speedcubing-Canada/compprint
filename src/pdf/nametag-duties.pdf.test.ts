@@ -50,11 +50,12 @@ function tightestTags(...args: [LocaleCode, NametTagLayout, PaperFormat, NametTa
 function tightestTables(lc: LocaleCode, layout: NametTagLayout, paper: PaperFormat, logo: NametTagLogoMode, stages?: Record<string, string>) {
   const { settings, panel, tags } = frontTags(lc, layout, paper, logo, 'by-event', stages);
   const tables = tags.map(tag => ({ tag, fit: nametagTableFit(tag, panel) }));
-  // The two tables with the least height to spare, the two with the least width, and the two with the
-  // least width among those that stack their cells. Tables that do not fit at DUTY_MIN_FS are included:
-  // they print smaller, but must still print every event.
+  // The tables most likely to overflow the card: the two with the least height to spare, the two with the
+  // least width, the two with the least width among those that stack their cells, and the two with the
+  // least height among those that print the later-rounds note. Tables that do not fit at DUTY_MIN_FS are
+  // included: they print smaller, but must still print every event.
   const by = (key: 'spare' | 'spareW', from = tables) => [...from].sort((a, b) => a.fit[key] - b.fit[key]).slice(0, 2);
-  return { settings, tightest: [...new Set([...by('spare'), ...by('spareW'), ...by('spareW', tables.filter(t => t.fit.stack))])] };
+  return { settings, tightest: [...new Set([...by('spare'), ...by('spareW'), ...by('spareW', tables.filter(t => t.fit.stack)), ...by('spare', tables.filter(t => t.fit.noteFs))])] };
 }
 
 // The first card's front panel on the page: its left and top edges, and where its content must end.
@@ -146,7 +147,10 @@ describe.skipIf(!hasPdftotext && !process.env.CI)('nametag duties stay inside th
 
         // A cell or event name that wraps prints more lines than nametagTableFit counted, and can push
         // the last events off the card. So each block must have exactly the expected number of lines.
-        const table = panel.filter(w => w.yMin >= bottom - 0.5 - fit.availH - 0.5);
+        const noteTop = fit.noteFs ? bottom - 0.5 - fit.noteFs * DUTY_LINE_HEIGHT - 0.5 : Infinity;
+        const table = panel.filter(w => w.yMin >= bottom - 0.5 - fit.availH - 0.5 && w.yMin < noteTop);
+        const note = panel.filter(w => w.yMin >= noteTop);
+        expect(note.map(w => w.text).join(' ').replace(/&apos;/g, "'"), `${who} note`).toBe(fit.noteFs ? nametagPanel(settings).labels.laterRounds : '');
         const innerLeft = left + NAMETAG_PANEL_BORDER + NAMETAG_PANEL_PAD - 0.5;
         fit.blocks.forEach((rows, i) => {
           const x = innerLeft + i * (fit.blockW + TABLE_BLOCK_GAP);

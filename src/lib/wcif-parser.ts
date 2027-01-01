@@ -2,7 +2,7 @@ import type { WCIF, Round, EventId, Assignment, ChildActivity, PersonalBest } fr
 import type { CompetitionSettings, DoubleCheckRound } from '../types/settings';
 import { getStrings, getEventName, getFirstTimerSlipStrings, getNametTagTitleStrings, getNametTagStrings, getShortNametTagNames, type NametTagTitleStrings } from './i18n';
 import { packSlipPages } from '../pdf/firstTimerSlipLines';
-import { buildScheduleDays, scheduleLabels, type CheckingDay, type ScheduleDay } from './scheduleRows';
+import { buildScheduleDays, isLunchActivity, scheduleLabels, type CheckingDay, type ScheduleDay } from './scheduleRows';
 import { cmp } from './sort';
 import { markSharedFirstNames } from './splitName';
 import { matchStaff } from './staffCsv';
@@ -42,7 +42,14 @@ export interface NametTagEntry {
   run: string[];
   // The short name of every event in compete, scramble, judge and run, in schedule order. The names
   // must be spelled as in those four lists, because the by-event table finds an event's duties by name.
-  dutyEvents: string[];
+  // `breakBefore` is true when lunch or a change of day falls between the person's first duty in the
+  // previous event of dutyEvents and their first duty in the named event. The by-event table then draws
+  // a thick line above the named event.
+  dutyEvents: { name: string; breakBefore: boolean }[];
+  // True when the person is registered for an event with more than one round. If the card has
+  // room, the by-event table then prints a note, because advancing to a later round can give the person
+  // duties the tag does not list.
+  laterRounds?: boolean;
   // On-the-spot fill-in tag: QR codes point at the competition, not a person.
   blank?: boolean;
   // Non-competing staff or official: no personal results to link.
@@ -72,7 +79,7 @@ function dutyEventOrder(
   assignments: Assignment[],
   activityCodeMap: Record<number, string>,
   activityStart: Record<number, number>,
-): string[] {
+): { eventId: string; start: number }[] {
   const first = new Map<string, number>();
   for (const { assignmentCode, activityId } of assignments) {
     const parsed = DUTY_CODES.includes(assignmentCode) && activityCodeMap[activityId]
@@ -81,7 +88,7 @@ function dutyEventOrder(
     first.set(parsed.eventId, Math.min(first.get(parsed.eventId) ?? Infinity, activityStart[activityId]));
   }
   const rank = (id: string) => (WCA_EVENT_ORDER as string[]).indexOf(id);
-  return [...first].sort(([a, ta], [b, tb]) => ta - tb || rank(a) - rank(b)).map(([id]) => id);
+  return [...first].sort(([a, ta], [b, tb]) => ta - tb || rank(a) - rank(b)).map(([eventId, start]) => ({ eventId, start }));
 }
 
 function buildDuties(
@@ -539,6 +546,9 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
   // Activity maps
   const activityCode: Record<number, string> = {};
   const activityStart: Record<number, number> = {};
+  // Venue-local date of each group start time. Name tags use these dates to tell the competition's days
+  // apart. UTC dates would not work, because the UTC date can change in the middle of a competition day.
+  const startDate = new Map<number, string>();
   const activityStage: Record<number, string> = {};
   // Full room name per group activity - the Group Overview prints it verbatim, where
   // activityStage carries only the trimmed distinguishing token.
@@ -601,6 +611,7 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
         if (!token) roomStaged.add(child.id);
         activityCode[child.id] = child.activityCode;
         activityStart[child.id] = Date.parse(child.startTime);
+        startDate.set(activityStart[child.id], labels.localDate(child.startTime, roomTz[roomIdx]));
         activityStage[child.id] = stage;
         activityRoom[child.id] = room.name;
         activityRoomIdx[child.id] = roomIdx;
@@ -1205,6 +1216,14 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
     return stage ? capitalize(stage) : null;
   };
 
+  const lunchStarts = allRooms.flatMap((r) => r.activities).filter(isLunchActivity).map((a) => Date.parse(a.startTime));
+  // Same lunch rule as the schedule tracker: a lunch that starts at the same time as the earlier duty
+  // counts as between the two, and one that starts at the same time as the later duty does not. Keep the
+  // two rules the same, or the name tags and the schedule tracker would show lunch in different places.
+  const breakBetween = (a: number, b: number) =>
+    startDate.get(a) !== startDate.get(b) || lunchStarts.some((l) => l >= a && l < b);
+  const multiRound = new Set(wcif.events.filter((e) => e.rounds.length > 1).map((e) => e.id));
+
   const nametags: NametTagEntry[] = [];
   const firstTimers: FirstTimerEntry[] = [];
   const staffTeam = matchStaff(wcif.persons, settings.staffCsv, settings.staffNametags).labels;
@@ -1245,7 +1264,8 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
 
     const registeredSet = new Set(nonCompeting ? [] : person.registration?.eventIds as string[]);
     const events = WCA_EVENT_ORDER.filter(e => registeredSet.has(e));
-    const eventOrder = dutyEventOrder(person.assignments, activityCode, activityStart);
+    const dutyStarts = dutyEventOrder(person.assignments, activityCode, activityStart);
+    const eventOrder = dutyStarts.map((d) => d.eventId);
     const duties = (code: Assignment['assignmentCode']) =>
       buildDuties(person.assignments, eventOrder, code, activityCode, dutyStage, shortNametTagNames, nametTagDutyStrings.dutyGroup);
 
@@ -1264,7 +1284,11 @@ export function parseWCIF(wcif: WCIF, settings: CompetitionSettings): ParsedWCIF
       scramble: duties('staff-scrambler'),
       judge:    duties('staff-judge'),
       run:      duties('staff-runner'),
-      dutyEvents: eventOrder.map((id) => shortNametTagNames[id] ?? id),
+      dutyEvents: dutyStarts.map(({ eventId, start }, i) => ({
+        name: shortNametTagNames[eventId] ?? eventId,
+        breakBefore: i > 0 && breakBetween(dutyStarts[i - 1].start, start),
+      })),
+      ...(events.some((e) => multiRound.has(e)) ? { laterRounds: true } : {}),
       ...(nonCompeting ? { nonCompeting } : {}),
       ...(settings.nametagCompetitorId && !nonCompeting ? { competitorId: person.registrantId } : {}),
     });
