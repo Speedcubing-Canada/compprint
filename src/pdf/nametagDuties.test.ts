@@ -40,10 +40,19 @@ describe('nametagTableFit', () => {
 
   it('gathers an event\'s roles in one row, in schedule order', () => {
     const t = tag({ dutyEvents: [{ name: 'Skewb', breakBefore: false }, { name: '3x3x3', breakBefore: true }], compete: ['Skewb: Red 2', '3x3x3: Red 1, Blue 3'], judge: ['3x3x3: Red 2'] });
-    expect(dutyTableRows(t)).toEqual([
+    expect(dutyTableRows(t, table)).toEqual([
       { event: 'Skewb', breakBefore: false, cells: { compete: 'Red 2' } },
       { event: '3x3x3', breakBefore: true, cells: { compete: 'Red 1, Blue 3', judge: 'Red 2' } },
     ]);
+  });
+
+  it.each(['en', 'fr', 'es', 'pt'] as const)('prints only the group numbers of an event on a single stage in %s', language => {
+    const panel = nametagPanel(settings({ language, nametagDutyLayout: 'by-event' }));
+    const t = tag({
+      dutyEvents: inOrder('3x3x3', 'Skewb'), compete: [`3x3x3: ${panel.labels.dutyGroup('2')}`, 'Skewb: Main hall 1 & 2'],
+      judge: [`3x3x3: ${panel.labels.dutyGroup('1 & 12')}`],
+    });
+    expect(dutyTableRows(t, panel).map(r => r.cells)).toEqual([{ compete: '2', judge: '1 & 12' }, { compete: 'Main hall 1 & 2' }]);
   });
 
   it('prints a light tag at the label size, with columns only for the roles it has', () => {

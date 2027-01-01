@@ -124,6 +124,9 @@ function DutyRows({ entry, panel }: { entry: NametTagEntry; panel: NametagPanel 
 function DutyTable({ entry, panel }: { entry: NametTagEntry; panel: NametagPanel }) {
   const { fs, blocks, blockW, eventW, cols, stack, noteFs } = nametagTableFit(entry, panel);
   const text: Style = { fontSize: fs, lineHeight: DUTY_LINE_HEIGHT };
+  // A column's width includes the gap before the next column. Without this padding, text would be centred
+  // to the right of the middle between the two column lines. The last column has no gap after it.
+  const cell = (col: number): Style => ({ width: cols[col]!.w, paddingRight: col < cols.length - 1 ? tableColGap(fs) : 0, textAlign: 'center' });
   const dividerX = (col: number) => cols.slice(0, col).reduce((x, c) => x + c.w, eventW) - (tableColGap(fs) + TABLE_DIVIDER) / 2;
   return (
     <>
@@ -132,15 +135,15 @@ function DutyTable({ entry, panel }: { entry: NametTagEntry; panel: NametagPanel
           <View key={i} style={{ width: blockW }}>
             <View style={s.tableHead}>
               <View style={{ width: eventW }} />
-              {cols.map(c => <Text key={c.kind} style={[text, { width: c.w, fontSize: tableHeadFs(fs) }]}>{c.label}</Text>)}
+              {cols.map((c, col) => <Text key={c.kind} style={[text, cell(col), { fontSize: tableHeadFs(fs) }]}>{c.label}</Text>)}
             </View>
             {rows.map(({ event, breakBefore, cells }, row) => (
               <View key={event} style={[s.tableRow, row % 2 === 0 ? s.tableStripe : {}]}>
                 <Text style={[text, { width: eventW }]}>{event}</Text>
-                {cols.map(c => (
+                {cols.map((c, col) => (
                   // One Text per line: react-pdf counts a "\n" as part of the line's width, so a line that
                   // just fits its column would wrap.
-                  <View key={c.kind} style={{ width: c.w }}>
+                  <View key={c.kind} style={cell(col)}>
                     {cellLines(cells[c.kind], stack).map((line, j) => <Text key={j} style={[text, { fontFamily: FONT_BOLD }]}>{line}</Text>)}
                   </View>
                 ))}

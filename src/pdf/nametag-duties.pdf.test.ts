@@ -8,7 +8,7 @@ import { hasPdftotext, pdfWords } from '../test/pdfFiles';
 import { NametTagDocument } from './NametTagDocument';
 import {
   cellLines, DUTY_LINE_GAP, DUTY_LINE_HEIGHT, dutyTableRows, frontShowsDuties, nametagDutyFit, nametagPanel, nametagTableFit,
-  TABLE_BLOCK_GAP,
+  TABLE_BLOCK_GAP, tableColGap,
 } from './nametagDuties';
 import { NAMETAG_COMPACT, NAMETAG_CONFIGS, NAMETAG_PANEL_BORDER, NAMETAG_PANEL_PAD, nametagHPositions } from './layoutConstants';
 import type { LocaleCode, NametTagDutyLayout, NametTagLayout, NametTagLogoMode, PaperFormat } from '../types/settings';
@@ -159,18 +159,19 @@ describe.skipIf(!hasPdftotext && !process.env.CI)('nametag duties stay inside th
             sum + Math.max(1, ...Object.values(r.cells).map(c => cellLines(c, fit.stack).length)), 1);
           expect(lines, `${who} lines in block ${i + 1}`).toHaveLength(expected);
 
-          // Each column must start where nametagTableFit's widths put it. The lines between columns are
-          // drawn from those widths, so a column printed anywhere else can have its text on a line.
+          // Each label must be centred in the column that nametagTableFit's widths give it. The lines between
+          // columns are drawn from those widths, so a column printed anywhere else can have its text on a line.
           let columnX = x + 0.5 + fit.eventW;
-          for (const c of fit.cols) {
-            const label = table.find(w => w.yMin - lines[0]! < 1 && Math.abs(w.xMin - columnX) < 0.5);
-            expect(label?.text, `${who} column starting at ${columnX.toFixed(1)}`).toBe(tokens(c.label)[0]);
+          for (const [col, c] of fit.cols.entries()) {
+            const centre = columnX + (c.w - (col < fit.cols.length - 1 ? tableColGap(fit.fs) : 0)) / 2;
+            const label = table.find(w => w.yMin - lines[0]! < 1 && Math.abs((w.xMin + w.xMax) / 2 - centre) < 1);
+            expect(label?.text, `${who} column centred at ${centre.toFixed(1)}`).toBe(tokens(c.label)[0]);
             columnX += c.w;
           }
         });
 
         const printed = count(table.flatMap(w => tokens(w.text)));
-        const expected = count(dutyTableRows(tag).flatMap(r => [r.event, ...Object.values(r.cells)]).flatMap(tokens));
+        const expected = count(dutyTableRows(tag, nametagPanel(settings)).flatMap(r => [r.event, ...Object.values(r.cells)]).flatMap(tokens));
         for (const [t, n] of expected) expect(printed.get(t) ?? 0, `${who} "${t}" printed`).toBe(n);
       }
     },
