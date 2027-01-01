@@ -9,7 +9,7 @@ import {
   NAMETAG_CONFIGS, NAMETAG_DUTY_LABEL, NAMETAG_H,
   nametagCompactDutyH, nametagDutyH, nametagIconSize, nametagInnerW,
 } from './layoutConstants';
-import { compactNametagName, NAME_LINE_HEIGHT, textWidth } from './nameFit';
+import { compactNametagName, fitLineFs, NAME_LINE_HEIGHT, textWidth } from './nameFit';
 
 // NametTagDocument draws duty lines with DUTY_LINE_HEIGHT, DUTY_LINE_GAP between wrapped lines and
 // DUTY_ROW_GAP between rows, so dutyRowsH below matches the render. Each item ("3x3x3: Red 1") is
@@ -123,9 +123,6 @@ export function nametagDutyFit(entry: NametTagEntry, panel: NametagPanel) {
 export const TABLE_TOP = 3;
 export const TABLE_ROW_PAD = 1.6;
 export const TABLE_BLOCK_GAP = 9;
-// The most spare width given to each column, the event names included. Without a cap, a table with
-// one or two narrow columns would spread them so far apart that a row is hard to read across.
-const TABLE_MAX_SPREAD = 14;
 // The gap between one column's text and the next column at font size `fs`, so that they do not touch.
 // NametTagDocument draws the line between two columns inside this gap, so a smaller gap brings the
 // text closer to the line.
@@ -133,16 +130,23 @@ export const tableColGap = (fs: number) => fs * 0.55;
 export const tableHeadFs = (fs: number) => Math.min(fs, Math.max(5, fs * 0.8));
 
 type DutyKind = typeof KINDS[number];
-export interface DutyTableRow { event: string; cells: Partial<Record<DutyKind, string>> }
+export interface DutyTableRow { event: string; breakBefore: boolean; cells: Partial<Record<DutyKind, string>> }
 
-/** The tag's events in schedule order, with its groups in each role. */
-export function dutyTableRows(entry: NametTagEntry): DutyTableRow[] {
-  const byEvent = new Map(entry.dutyEvents.map((event): [string, DutyTableRow] => [event, { event, cells: {} }]));
+/**
+ * The tag's events in schedule order, with its groups in each role. An event on a single stage shows only
+ * its group numbers ("1 & 2", not "Group 1 & 2"), because "Group" in every cell makes the numbers hard to find.
+ */
+export function dutyTableRows(entry: NametTagEntry, { labels }: Pick<NametagPanel, 'labels'>): DutyTableRow[] {
+  const shortCell = (groups: string) => {
+    const numbers = groups.match(/\d[\d &]*$/)?.[0];
+    return numbers && groups === labels.dutyGroup(numbers) ? numbers : groups;
+  };
+  const byEvent = new Map(entry.dutyEvents.map(({ name, breakBefore }): [string, DutyTableRow] => [name, { event: name, breakBefore, cells: {} }]));
   for (const { kind, duties } of dutyRows(entry))
     for (const duty of duties) {
       const parts = dutyParts(duty);
       const row = parts && byEvent.get(parts.event);
-      if (row) row.cells[kind] = parts.groups;
+      if (row) row.cells[kind] = shortCell(parts.groups);
     }
   return [...byEvent.values()];
 }
@@ -182,7 +186,7 @@ function tableAt(measured: ReturnType<typeof measureTable>, panel: NametagPanel,
   const natural = eventW + cols.reduce((sum, c) => sum + c.w, 0);
   // `natural` counts a gap after every column, but the last column needs none.
   const spareW = blockW - (natural - gap);
-  const spread = Math.min(Math.max(0, blockW - natural) / (cols.length + 1), TABLE_MAX_SPREAD);
+  const spread = Math.max(0, blockW - natural) / (cols.length + 1);
 
   const rowH = (r: DutyTableRow) => lines.get(r)! * fs * DUTY_LINE_HEIGHT + TABLE_ROW_PAD;
   const rowsH = (block: DutyTableRow[]) => block.reduce((sum, r) => sum + rowH(r), 0);
@@ -196,11 +200,26 @@ function tableAt(measured: ReturnType<typeof measureTable>, panel: NametagPanel,
     }
   const height = headFs * DUTY_LINE_HEIGHT + TABLE_ROW_PAD + Math.max(...blocks.map(rowsH));
   const spare = availH - TABLE_TOP - height;
-  // The last column is returned without the gap after it. With that gap, the columns can add up to more
-  // than blockW. The columns would then print narrower than the widths tableAt returns, with their text
-  // on top of the lines that NametTagDocument draws between columns.
-  const colW = (w: number, i: number) => w + spread - (i === cols.length - 1 ? gap : 0);
-  return { fs, blocks, blockW, stack, spare, spareW, eventW: eventW + spread, cols: cols.map((c, i) => ({ ...c, w: colW(c.w, i) })) };
+  // The last column gets exactly the width left in the block. With its own width plus the gap after it, the
+  // columns can add up to more than blockW. The columns would then print narrower than the widths tableAt
+  // returns, with their text on top of the lines that NametTagDocument draws between columns.
+  const lastW = blockW - (natural - (cols.at(-1)?.w ?? 0)) - cols.length * spread;
+  return { fs, blocks, blockW, stack, spare, spareW, eventW: eventW + spread, cols: cols.map((c, i) => ({ ...c, w: i === cols.length - 1 ? lastW : c.w + spread })) };
+}
+
+// The note under the by-event table saying that later rounds can add duties. With a larger
+// TABLE_NOTE_GAP or TABLE_NOTE_FS, a four-event table on a horizontal card would have no room left for
+// the note, and the note would not print.
+export const TABLE_NOTE_GAP = 1.5;
+const TABLE_NOTE_FS = 6;
+const TABLE_NOTE_MIN_FS = 5;
+
+// The note's font size, or null when the tag needs no note or has no room for one. `spare` is the
+// height left under the table once the table's own size is chosen, so the note never shrinks the table.
+function tableNoteFs(entry: NametTagEntry, panel: NametagPanel, spare: number): number | null {
+  if (!entry.laterRounds || entry.dutyEvents.length === 0) return null;
+  const fs = fitLineFs(textWidth(panel.labels.laterRounds, 1, false), nametagInnerW(panel.panelW) - KERN_SLACK, TABLE_NOTE_FS, TABLE_NOTE_MIN_FS);
+  return spare >= TABLE_NOTE_GAP + fs * DUTY_LINE_HEIGHT ? fs : null;
 }
 
 /**
@@ -209,9 +228,10 @@ function tableAt(measured: ReturnType<typeof measureTable>, panel: NametagPanel,
  * `fits` is false when the table does not fit at DUTY_MIN_FS. The table then prints smaller than
  * DUTY_MIN_FS, because the panel would cut off its last events otherwise. `tooWide` says why it does
  * not fit: the columns are wider than the whole card at DUTY_MIN_FS, usually from a long stage name.
+ * `noteFs` is the size of the note under the table, or null when none prints.
  */
 export function nametagTableFit(entry: NametTagEntry, panel: NametagPanel) {
-  const rows = dutyTableRows(entry);
+  const rows = dutyTableRows(entry, panel);
   const availH = dutyAvailH(entry, panel);
   const flat = measureTable(rows, panel, false);
   const stacked = measureTable(rows, panel, true);
@@ -220,9 +240,9 @@ export function nametagTableFit(entry: NametTagEntry, panel: NametagPanel) {
     for (const blockCount of [1, 2])
       for (const measured of [flat, stacked]) {
         const table = tableAt(measured, panel, availH, fs, blockCount);
-        if (table.spare >= 0 && table.spareW >= 0) return { ...table, availH, tooWide, fits: fs >= DUTY_MIN_FS };
+        if (table.spare >= 0 && table.spareW >= 0) return { ...table, availH, tooWide, fits: fs >= DUTY_MIN_FS, noteFs: tableNoteFs(entry, panel, table.spare) };
       }
-  return { ...tableAt(stacked, panel, availH, 1, 1), availH, tooWide, fits: false };
+  return { ...tableAt(stacked, panel, availH, 1, 1), availH, tooWide, fits: false, noteFs: null };
 }
 
 /**

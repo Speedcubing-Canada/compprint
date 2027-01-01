@@ -90,6 +90,10 @@ export interface NametTagStrings {
   judge: string;
   run: string;
   dutyGroup: (groupList: string) => string;
+  // The note under the by-event table on a name tag. Keep every translation short: the card has
+  // room for one line of it only. A long translation prints in smaller text, down to 5pt, and one that is
+  // still too long wraps onto a second line, which can run past the edge of the card.
+  laterRounds: string;
   qrSchedule: string;
   qrResults: string;
 }
@@ -608,6 +612,7 @@ const NAMETAG_EN: NametTagStrings = {
   judge: 'Judge:',
   run: 'Run:',
   dutyGroup: (g) => `Group ${g}`,
+  laterRounds: 'You may get more assignments if you advance.',
   qrSchedule: 'Schedule',
   qrResults: 'Results',
 };
@@ -618,6 +623,7 @@ const NAMETAG_FR: NametTagStrings = {
   judge: 'Juger:',
   run: 'Courir:',
   dutyGroup: (g) => `Groupe ${g}`,
+  laterRounds: 'D\'autres attributions possibles aux tours suivants.',
   qrSchedule: 'Horaire',
   qrResults: 'Résultats',
 };
@@ -628,6 +634,7 @@ const NAMETAG_ES: NametTagStrings = {
   judge: 'Juzgar:',
   run: 'Correr:',
   dutyGroup: (g) => `Grupo ${g}`,
+  laterRounds: 'Puedes tener más asignaciones si pasas de ronda.',
   qrSchedule: 'Horario',
   qrResults: 'Resultados',
 };
@@ -638,6 +645,7 @@ const NAMETAG_PT: NametTagStrings = {
   judge: 'Juiz:',
   run: 'Corredor:',
   dutyGroup: (g) => `Grupo ${g}`,
+  laterRounds: 'Você pode ter mais atribuições se avançar de rodada.',
   qrSchedule: 'Cronograma',
   qrResults: 'Resultados',
 };

@@ -545,7 +545,7 @@ describe('nametag duty lines name the stage as the scorecards do', () => {
     const [tag] = parseWCIF(mkWCIF(events, [r], [
       per(1, [{ aid: 100 }, { aid: 102 }, { aid: 104 }, { aid: 105 }], { staff: { 'staff-judge': [101, 103] } }),
     ]), cfg()).nametags;
-    expect(tag.dutyEvents).toEqual(['Skewb', '3x3x3', '2x2x2', 'Clock']);
+    expect(tag.dutyEvents.map(e => e.name)).toEqual(['Skewb', '3x3x3', '2x2x2', 'Clock']);
     expect(tag.compete).toEqual(['Skewb: Group 2', '3x3x3: Group 2', '2x2x2: Group 1', 'Clock: Group 1']);
     expect(tag.judge).toEqual(['Skewb: Group 1', '3x3x3: Group 1']);
   });
@@ -3040,6 +3040,19 @@ describe('lunch break rule', () => {
     const parsed = parseWCIF(twoRounds(otherAct('Lunch', '2024-01-01T12:00:00Z')), cfg());
     const rows = parsed.checkingDays[0]?.rows ?? [];
     expect(rows.map(x => x.breakBefore)).toEqual([false, true]);
+  });
+
+  it('marks the name tag event after lunch or on a new day, by the person\'s own first duties', () => {
+    const ids: EventId[] = ['333', '222', 'clock', 'skewb'];
+    const starts = ['2024-01-01T09:00:00Z', '2024-01-01T11:00:00Z', '2024-01-01T14:00:00Z', '2024-01-02T09:00:00Z'];
+    const stage = room('Stage', ids.map((id, i) => act(id, 1, [ch(100 + i, id, 1, 1, starts[i])])));
+    const wcif = mkWCIF(ids.map(id => evt(id, [rSpec('a')])), [stage, room('Hall', [otherAct('Dîner', '2024-01-01T12:00:00Z', 'other-misc')])], [
+      per(1, [{ aid: 100 }, { aid: 101 }, { aid: 102 }, { aid: 103 }]),
+      per(2, [{ aid: 102 }, { aid: 103 }]),
+    ]);
+    const [p1, p2] = parseWCIF(wcif, cfg()).nametags;
+    expect(p1.dutyEvents.map(e => e.breakBefore)).toEqual([false, false, true, true]);
+    expect(p2.dutyEvents.map(e => e.breakBefore)).toEqual([false, true]);
   });
 
   it('marks nothing when the competition schedules no lunch', () => {

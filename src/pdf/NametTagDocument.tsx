@@ -17,7 +17,7 @@ import './fontSetup';
 import { badgeFs, compactNametagName, compNameFs, compNameW, fitLineFs, nametagName, NAME_LINE_HEIGHT, textWidth } from './nameFit';
 import {
   cellLines, DUTY_LINE_GAP, DUTY_LINE_HEIGHT, DUTY_ROW_GAP, dutyItemGap, dutyParts, dutyRows, frontShowsDuties,
-  nametagDutyFit, nametagPanel, nametagTableFit, TABLE_BLOCK_GAP, TABLE_ROW_PAD, TABLE_TOP, tableColGap, tableHeadFs, type NametagPanel,
+  nametagDutyFit, nametagPanel, nametagTableFit, TABLE_BLOCK_GAP, TABLE_NOTE_GAP, TABLE_ROW_PAD, TABLE_TOP, tableColGap, tableHeadFs, type NametagPanel,
 } from './nametagDuties';
 
 // Not "WCA Live": that site is being retired, the registrant number outlives it.
@@ -122,33 +122,40 @@ function DutyRows({ entry, panel }: { entry: NametTagEntry; panel: NametagPanel 
 }
 
 function DutyTable({ entry, panel }: { entry: NametTagEntry; panel: NametagPanel }) {
-  const { fs, blocks, blockW, eventW, cols, stack } = nametagTableFit(entry, panel);
+  const { fs, blocks, blockW, eventW, cols, stack, noteFs } = nametagTableFit(entry, panel);
   const text: Style = { fontSize: fs, lineHeight: DUTY_LINE_HEIGHT };
+  // A column's width includes the gap before the next column. Without this padding, text would be centred
+  // to the right of the middle between the two column lines. The last column has no gap after it.
+  const cell = (col: number): Style => ({ width: cols[col]!.w, paddingRight: col < cols.length - 1 ? tableColGap(fs) : 0, textAlign: 'center' });
   const dividerX = (col: number) => cols.slice(0, col).reduce((x, c) => x + c.w, eventW) - (tableColGap(fs) + TABLE_DIVIDER) / 2;
   return (
-    <View style={s.dutyTable}>
-      {blocks.map((rows, i) => (
-        <View key={i} style={{ width: blockW }}>
-          <View style={s.tableHead}>
-            <View style={{ width: eventW }} />
-            {cols.map(c => <Text key={c.kind} style={[text, { width: c.w, fontSize: tableHeadFs(fs) }]}>{c.label}</Text>)}
-          </View>
-          {rows.map(({ event, cells }, row) => (
-            <View key={event} style={[s.tableRow, row % 2 === 0 ? s.tableStripe : {}]}>
-              <Text style={[text, { width: eventW }]}>{event}</Text>
-              {cols.map(c => (
-                // One Text per line: react-pdf counts a "\n" as part of the line's width, so a line that
-                // just fits its column would wrap.
-                <View key={c.kind} style={{ width: c.w }}>
-                  {cellLines(cells[c.kind], stack).map((line, j) => <Text key={j} style={[text, { fontFamily: FONT_BOLD }]}>{line}</Text>)}
-                </View>
-              ))}
+    <>
+      <View style={s.dutyTable}>
+        {blocks.map((rows, i) => (
+          <View key={i} style={{ width: blockW }}>
+            <View style={s.tableHead}>
+              <View style={{ width: eventW }} />
+              {cols.map((c, col) => <Text key={c.kind} style={[text, cell(col), { fontSize: tableHeadFs(fs) }]}>{c.label}</Text>)}
             </View>
-          ))}
-          {cols.map((c, col) => <View key={c.kind} style={[s.tableDivider, { left: dividerX(col) }]} />)}
-        </View>
-      ))}
-    </View>
+            {rows.map(({ event, breakBefore, cells }, row) => (
+              <View key={event} style={[s.tableRow, row % 2 === 0 ? s.tableStripe : {}]}>
+                <Text style={[text, { width: eventW }]}>{event}</Text>
+                {cols.map((c, col) => (
+                  // One Text per line: react-pdf counts a "\n" as part of the line's width, so a line that
+                  // just fits its column would wrap.
+                  <View key={c.kind} style={cell(col)}>
+                    {cellLines(cells[c.kind], stack).map((line, j) => <Text key={j} style={[text, { fontFamily: FONT_BOLD }]}>{line}</Text>)}
+                  </View>
+                ))}
+                {breakBefore && <View style={s.tableBreak} />}
+              </View>
+            ))}
+            {cols.map((c, col) => <View key={c.kind} style={[s.tableDivider, { left: dividerX(col) }]} />)}
+          </View>
+        ))}
+      </View>
+      {noteFs && <Text style={[s.tableNote, { fontSize: noteFs }]}>{panel.labels.laterRounds}</Text>}
+    </>
   );
 }
 
@@ -285,7 +292,10 @@ function QrPanel({ entry, panel, pos, compName, titleText, qr, qrSize, strings }
   );
 }
 
-const TABLE_DIVIDER = 0.4;
+// Width in points of the grey line between two columns. A thinner line is narrower than one pixel on most
+// screens, and PDF viewers then leave out some of the column lines.
+const TABLE_DIVIDER = 0.75;
+const TABLE_BREAK = 1.2;
 // How far a row's grey shading extends past the row's text on each side, in points. Without this
 // margin, the event names would touch the edge of the shading.
 const STRIPE_BLEED = 2;
@@ -313,6 +323,10 @@ const s = StyleSheet.create({
   tableHead:  { flexDirection: 'row', paddingBottom: TABLE_ROW_PAD },
   tableRow:   { flexDirection: 'row', paddingVertical: TABLE_ROW_PAD / 2, marginHorizontal: -STRIPE_BLEED, paddingHorizontal: STRIPE_BLEED },
   tableStripe: { backgroundColor: '#EEEEEE' },
+  // The line between days and at lunch. Keep the absolute position: a border would make the row taller
+  // than nametagTableFit computes, and a full table could overflow the card.
+  tableBreak: { position: 'absolute', top: -TABLE_BREAK / 2, left: 0, right: 0, height: TABLE_BREAK, backgroundColor: '#444' },
+  tableNote:  { flexShrink: 0, marginTop: TABLE_NOTE_GAP, lineHeight: DUTY_LINE_HEIGHT, textAlign: 'center', color: '#444' },
   tableDivider: { position: 'absolute', top: 0, bottom: 0, width: TABLE_DIVIDER, backgroundColor: '#bbb' },
   qrSection:  { flex: 1, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 14 },
   qrCol:      { flexDirection: 'column', alignItems: 'center' },
